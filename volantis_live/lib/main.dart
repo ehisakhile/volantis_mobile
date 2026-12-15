@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:audio_service/audio_service.dart';
 import 'app.dart';
 import 'services/audio_manager.dart';
-import 'services/offline_service.dart';
 import 'services/encryption_service.dart';
 import 'services/connectivity_service.dart';
 import 'features/recordings/data/services/recordings_downloads_service.dart';
@@ -62,9 +61,6 @@ Future<void> main() async {
     ),
   );
 
-  // Initialize offline service
-  await OfflineService.instance.init();
-
   // Initialize encryption service
   await EncryptionService.instance.init();
 
@@ -94,7 +90,7 @@ Future<void> main() async {
   await RecordingsDownloadsService.init(dio);
 
   // Initialize download manager
-  await DownloadManager.init(dio);
+  await DownloadManager.init();
 
   // Check for Shorebird updates on app start
   try {

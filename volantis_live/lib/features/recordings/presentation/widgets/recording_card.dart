@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../downloads/presentation/providers/downloads_provider.dart';
 import '../../data/models/recording_model.dart';
 import '../../data/models/recording_download.dart';
 import '../providers/recordings_provider.dart';
@@ -62,7 +64,7 @@ class RecordingCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    recording.title,
+                    recording.displayTitle,
                     style: const TextStyle(
                       color: _onSurface,
                       fontSize: 14,
@@ -170,52 +172,79 @@ class RecordingCard extends StatelessWidget {
     return Consumer<RecordingsProvider>(
       builder: (_, provider, __) {
         final status = provider.getDownloadStatus(recording.id);
-        final isDownloaded = status == DownloadStatus.downloaded;
-        final isInProgress =
-            status == DownloadStatus.downloading ||
-            status == DownloadStatus.queued;
-
-        return GestureDetector(
-          onTap: () => _handleDownloadTap(provider, status),
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: _surfaceHigh,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: (isDownloaded || isInProgress)
-                    ? _primary.withOpacity(0.3)
-                    : _outlineVar.withOpacity(0.4),
-                width: 1,
+        final progress = provider.getDownloadProgress(recording.id);
+        final (label, icon) = switch (status) {
+          DownloadStatus.downloaded => (
+            'Downloaded. Open downloads',
+            Icons.download_done_rounded,
+          ),
+          DownloadStatus.downloading => (
+            'Cancel download',
+            Icons.close_rounded,
+          ),
+          DownloadStatus.queued => ('Cancel download', Icons.schedule_rounded),
+          _ => ('Download', Icons.download_rounded),
+        };
+        return SizedBox.square(
+          dimension: 40,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (status == DownloadStatus.downloading)
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: CircularProgressIndicator(
+                    // No length while the file is being saved
+                    value: progress > 0 && progress < 1 ? progress : null,
+                    strokeWidth: 2.5,
+                    backgroundColor: _outlineVar,
+                  ),
+                ),
+              IconButton(
+                tooltip: label,
+                padding: EdgeInsets.zero,
+                onPressed: () => _onDownloadTap(context, provider, status),
+                icon: Icon(
+                  icon,
+                  color: status == DownloadStatus.notDownloaded
+                      ? _onVariant
+                      : _primary,
+                  size: status == DownloadStatus.downloading ? 18 : 22,
+                ),
               ),
-            ),
-            child: Icon(
-              _getDownloadIcon(status),
-              color: (isDownloaded || isInProgress) ? _primary : _outline,
-              size: 17,
-            ),
+            ],
           ),
         );
       },
     );
   }
 
-  void _handleDownloadTap(RecordingsProvider provider, dynamic status) {
-    final s = status.toString();
-    if (s.contains('downloaded')) {
-      provider.playDownloadedRecording(recording.id);
-    } else if (!s.contains('downloading') && !s.contains('queued')) {
-      provider.downloadRecording(recording, downloadUrl: recording.s3Url);
+  void _onDownloadTap(
+    BuildContext context,
+    RecordingsProvider provider,
+    DownloadStatus status,
+  ) {
+    if (status == DownloadStatus.downloaded) {
+      context.push('/downloads');
+      return;
     }
-  }
-
-  IconData _getDownloadIcon(dynamic status) {
-    final s = status.toString();
-    if (s.contains('downloaded')) return Icons.download_done_rounded;
-    if (s.contains('downloading')) return Icons.downloading_rounded;
-    if (s.contains('queued')) return Icons.hourglass_empty_rounded;
-    return Icons.download_rounded;
+    if (status.isDownloading) {
+      provider.cancelDownload(recording.id);
+      return;
+    }
+    provider.downloadRecording(recording, downloadUrl: recording.s3Url);
+    final waiting = context.read<DownloadsProvider>().waitingReason;
+    if (waiting == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          waiting == 'Waiting for Wi-Fi'
+              ? 'This will download when you are on Wi-Fi. You can change '
+                    'that in your profile.'
+              : 'This will download when you are back online.',
+        ),
+      ),
+    );
   }
 }
 

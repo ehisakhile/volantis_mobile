@@ -11,7 +11,6 @@ import 'features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'features/home/presentation/providers/home_provider.dart';
 import 'features/home/presentation/providers/guest_home_provider.dart';
 import 'features/streams/presentation/providers/streams_provider.dart';
-import 'features/profile/presentation/providers/profile_provider.dart';
 import 'features/splash/presentation/splash_screen.dart';
 import 'features/recordings/data/services/recordings_service.dart';
 import 'features/recordings/presentation/providers/recordings_provider.dart';
@@ -167,7 +166,6 @@ class _VolantisLiveAppState extends State<VolantisLiveApp>
         ChangeNotifierProvider(create: (_) => HomeProvider()),
         ChangeNotifierProvider(create: (_) => GuestHomeProvider()),
         ChangeNotifierProvider(create: (_) => StreamsProvider()),
-        ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider<RecordingsProvider>.value(
           value: _recordingsProvider,
         ),
@@ -175,7 +173,6 @@ class _VolantisLiveAppState extends State<VolantisLiveApp>
           create: (_) => DownloadsProvider(
             RecordingsDownloadsService.instance,
             DownloadManager.instance,
-            _recordingsProvider,
           ),
         ),
         ChangeNotifierProvider(create: (_) => CategoryPreferencesProvider()),

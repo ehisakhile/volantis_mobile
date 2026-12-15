@@ -1,228 +1,145 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../../../recordings/data/models/recording_download.dart';
-import '../../../recordings/presentation/providers/recordings_provider.dart';
-import '../../../../services/download_manager.dart';
-import '../../../../services/encryption_service.dart';
 import '../../../recordings/data/services/recordings_downloads_service.dart';
+import '../../../../services/download_manager.dart';
 
-/// Active download task model
-class ActiveDownloadTask {
+class ActiveDownload {
   final int recordingId;
   final String title;
   final String? thumbnailUrl;
-  final double progress;
-  final DownloadStatus status;
+  double progress = 0;
+  DownloadStatus status;
 
-  ActiveDownloadTask({
+  ActiveDownload({
     required this.recordingId,
     required this.title,
+    required this.status,
     this.thumbnailUrl,
-    this.progress = 0.0,
-    this.status = DownloadStatus.downloading,
   });
-
-  ActiveDownloadTask copyWith({
-    int? recordingId,
-    String? title,
-    String? thumbnailUrl,
-    double? progress,
-    DownloadStatus? status,
-  }) {
-    return ActiveDownloadTask(
-      recordingId: recordingId ?? this.recordingId,
-      title: title ?? this.title,
-      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
-      progress: progress ?? this.progress,
-      status: status ?? this.status,
-    );
-  }
 }
 
-/// Provider for managing downloads screen state
+/// What is on the phone, what is on its way, and the Wi-Fi setting
 class DownloadsProvider extends ChangeNotifier {
-  final RecordingsDownloadsService _downloadsService;
-  final DownloadManager _downloadManager;
-  final RecordingsProvider? _recordingsProvider;
+  final RecordingsDownloadsService _service;
+  final DownloadManager _manager;
+  late final List<StreamSubscription> _subscriptions;
 
   List<RecordingDownload> _downloads = [];
-  List<ActiveDownloadTask> _activeDownloads = [];
-  int _totalStorageUsed = 0;
-  bool _isLoading = false;
+  final List<ActiveDownload> _active = [];
+  int _storageUsed = 0;
+  bool _loaded = false;
 
-  DownloadsProvider(
-    this._downloadsService,
-    this._downloadManager, [
-    this._recordingsProvider,
-  ]) {
-    _initListeners();
-  }
-
-  void _initListeners() {
-    // Listen to download progress
-    _downloadManager.downloadProgressStream.listen((progress) {
-      _updateActiveDownloadProgress(progress);
-    });
-
-    // Listen to download status changes
-    _downloadManager.downloadStatusStream.listen((status) {
-      _handleDownloadStatusUpdate(status);
-    });
-  }
-
-  void _updateActiveDownloadProgress(DownloadProgress progress) {
-    final index = _activeDownloads.indexWhere(
-      (d) => d.recordingId == progress.recordingId,
-    );
-    if (index >= 0) {
-      _activeDownloads[index] = _activeDownloads[index].copyWith(
-        progress: progress.progress,
+  DownloadsProvider(this._service, this._manager) {
+    _subscriptions = [
+      _manager.downloadProgressStream.listen(_onProgress),
+      _manager.downloadStatusStream.listen(_onStatus),
+    ];
+    for (final task in _manager.pending) {
+      _active.add(
+        ActiveDownload(
+          recordingId: task.id,
+          title: task.recording.displayTitle,
+          thumbnailUrl: task.recording.thumbnailUrl,
+          status: DownloadStatus.queued,
+        ),
       );
-      notifyListeners();
     }
+    loadDownloads();
   }
 
-  void _handleDownloadStatusUpdate(DownloadStatusUpdate status) {
-    if (status.status == DownloadStatus.downloaded) {
-      // Remove from active and reload downloads
-      _activeDownloads.removeWhere((d) => d.recordingId == status.recordingId);
-      loadDownloads();
-    } else if (status.status == DownloadStatus.downloading) {
-      // Add to active if not present, or update existing
-      final existingIndex = _activeDownloads.indexWhere(
-        (d) => d.recordingId == status.recordingId,
-      );
-      if (existingIndex >= 0) {
-        // Update existing with new progress
-        _activeDownloads[existingIndex] = _activeDownloads[existingIndex]
-            .copyWith(
-              progress:
-                  status.download?.downloadProgress ??
-                  _activeDownloads[existingIndex].progress,
-              title:
-                  status.download?.title ??
-                  _activeDownloads[existingIndex].title,
-              thumbnailUrl:
-                  status.download?.thumbnailUrl ??
-                  _activeDownloads[existingIndex].thumbnailUrl,
-            );
-      } else {
-        _activeDownloads.add(
-          ActiveDownloadTask(
-            recordingId: status.recordingId,
-            title: status.download?.title ?? 'Downloading...',
-            thumbnailUrl: status.download?.thumbnailUrl,
-            progress: status.download?.downloadProgress ?? 0.0,
-          ),
-        );
-      }
-      notifyListeners();
-    } else if (status.status == DownloadStatus.failed ||
-        status.status == DownloadStatus.notDownloaded) {
-      _activeDownloads.removeWhere((d) => d.recordingId == status.recordingId);
-      notifyListeners();
-    } else if (status.status == DownloadStatus.queued) {
-      if (!_activeDownloads.any((d) => d.recordingId == status.recordingId)) {
-        _activeDownloads.add(
-          ActiveDownloadTask(
-            recordingId: status.recordingId,
-            title: status.download?.title ?? 'Queued...',
-            thumbnailUrl: status.download?.thumbnailUrl,
-            progress: 0.0,
-            status: DownloadStatus.queued,
-          ),
-        );
-        notifyListeners();
-      }
-    }
-  }
-
-  // Getters
   List<RecordingDownload> get downloads => _downloads;
-  List<ActiveDownloadTask> get activeDownloads => _activeDownloads;
-  int get totalStorageUsed => _totalStorageUsed;
-  bool get isLoading => _isLoading;
+  List<ActiveDownload> get activeDownloads => _active;
+  int get totalStorageUsed => _storageUsed;
+  bool get isLoading => !_loaded;
 
-  /// Load all downloads
-  Future<void> loadDownloads() async {
-    _isLoading = true;
+  bool get wifiOnly => _manager.wifiOnly.value;
+
+  Future<void> setWifiOnly(bool value) {
+    final saved = _manager.setWifiOnly(value);
     notifyListeners();
+    return saved;
+  }
 
+  /// Why a queued download isn't moving, or null when it only waits its turn
+  String? get waitingReason {
+    if (_manager.networkAllowed) return null;
+    return wifiOnly ? 'Waiting for Wi-Fi' : 'Waiting for a connection';
+  }
+
+  void _onProgress(DownloadProgress update) {
+    for (final download in _active) {
+      if (download.recordingId != update.recordingId) continue;
+      download.progress = update.progress;
+      notifyListeners();
+    }
+  }
+
+  void _onStatus(DownloadStatusUpdate update) {
+    final index = _active.indexWhere(
+      (d) => d.recordingId == update.recordingId,
+    );
+    if (update.status.isDownloading) {
+      if (index >= 0) {
+        _active[index]
+          ..status = update.status
+          ..progress = 0;
+      } else {
+        _active.add(
+          ActiveDownload(
+            recordingId: update.recordingId,
+            title: update.title ?? '',
+            thumbnailUrl: update.thumbnailUrl,
+            status: update.status,
+          ),
+        );
+      }
+      notifyListeners();
+      return;
+    }
+    if (index >= 0) _active.removeAt(index);
+    notifyListeners();
+    loadDownloads();
+  }
+
+  Future<void> loadDownloads() async {
     try {
-      _downloads = await _downloadsService.getDownloadedRecordings();
-      _totalStorageUsed = await _downloadsService.getTotalStorageUsed();
+      _downloads = await _service.getDownloadedRecordings();
+      _storageUsed = await _service.getTotalStorageUsed();
     } catch (e) {
       debugPrint('Error loading downloads: $e');
     }
-
-    _isLoading = false;
+    _loaded = true;
     notifyListeners();
   }
 
-  /// Delete a single download
-  Future<void> deleteDownload(int recordingId) async {
-    try {
-      await _downloadManager.deleteDownload(recordingId);
-      await loadDownloads();
-    } catch (e) {
-      debugPrint('Error deleting download: $e');
-    }
-  }
-
-  /// Clear all downloads
-  Future<void> clearAllDownloads() async {
-    try {
-      await _downloadsService.deleteAllDownloads();
-      await loadDownloads();
-    } catch (e) {
-      debugPrint('Error clearing downloads: $e');
-    }
-  }
-
-  /// Cancel an active download
-  void cancelDownload(int recordingId) {
-    _downloadManager.cancelDownload(recordingId);
-    _activeDownloads.removeWhere((d) => d.recordingId == recordingId);
+  Future<void> deleteDownload(int recordingId) {
+    // Straight away, as the row has already been swiped off the screen
+    _downloads = [
+      for (final d in _downloads)
+        if (d.recordingId != recordingId) d,
+    ];
     notifyListeners();
+    return _manager.deleteDownload(recordingId);
   }
 
-  /// Play a downloaded recording
-  Future<void> playDownloaded(int recordingId) async {
-    if (_recordingsProvider != null) {
-      await _recordingsProvider!.playDownloadedRecording(recordingId);
-    } else {
-      // Fallback: try to play directly using the downloads service
-      try {
-        final downloadsService = RecordingsDownloadsService.instance;
-        final isDownloaded = await downloadsService.isRecordingDownloaded(
-          recordingId,
-        );
-        if (!isDownloaded) {
-          debugPrint('Recording not downloaded: $recordingId');
-          return;
-        }
+  Future<void> clearAllDownloads() => _manager.deleteAll();
 
-        final filePath = await downloadsService.getDecryptedFilePath(
-          recordingId,
-        );
-        debugPrint('Would play downloaded file: $filePath');
-        // Note: Full playback requires RecordingsProvider - notify user
-        debugPrint('Please use the recordings provider to play this download');
-      } catch (e) {
-        debugPrint('Error playing downloaded recording: $e');
-      }
-    }
+  void cancelDownload(int recordingId) => _manager.cancelDownload(recordingId);
+
+  static String formatSize(int bytes) {
+    const mb = 1024 * 1024;
+    if (bytes < mb) return '${(bytes / 1024).ceil()} KB';
+    if (bytes < 1024 * mb) return '${(bytes / mb).round()} MB';
+    return '${(bytes / (1024 * mb)).toStringAsFixed(1)} GB';
   }
 
-  /// Format storage size
-  String formatStorageSize(int bytes) {
-    if (bytes < 1024) {
-      return '$bytes B';
-    } else if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    } else if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    } else {
-      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
     }
+    super.dispose();
   }
 }

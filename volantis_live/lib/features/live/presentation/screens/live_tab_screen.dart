@@ -14,8 +14,8 @@ import '../../../recordings/presentation/providers/recordings_provider.dart';
 import '../../../streams/presentation/open_live_player.dart';
 import '../../../streams/presentation/providers/streams_provider.dart';
 
-/// The first screen: who is on air now, the creators you follow, what they
-/// recorded, and who else there is.
+/// The first screen: who is on air now, the creators you follow, and what
+/// they recorded. Other creators are only found by searching.
 class LiveTabScreen extends StatefulWidget {
   const LiveTabScreen({super.key});
 
@@ -131,11 +131,12 @@ class _LiveTabScreenState extends State<LiveTabScreen>
               else if (firstLoad)
                 const SliverToBoxAdapter(child: _LoadingLive())
               else ...[
-                SliverToBoxAdapter(child: _onAir(live)),
+                SliverToBoxAdapter(
+                  child: _onAir(live, home.followedCompanies.isNotEmpty),
+                ),
                 if (home.followedCompanies.isNotEmpty)
                   SliverToBoxAdapter(child: _following(home, live)),
                 if (home.hasRecordings) ..._recordings(home),
-                ..._discover(home),
               ],
               // Room for the mini player
               const SliverToBoxAdapter(child: SizedBox(height: 110)),
@@ -190,8 +191,8 @@ class _LiveTabScreenState extends State<LiveTabScreen>
     );
   }
 
-  Widget _onAir(List<LiveStream> live) {
-    if (live.isEmpty) return const _NobodyLive();
+  Widget _onAir(List<LiveStream> live, bool followsAnyone) {
+    if (live.isEmpty) return _NobodyLive(followsAnyone: followsAnyone);
     final rest = live.skip(1).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,21 +335,6 @@ class _LiveTabScreenState extends State<LiveTabScreen>
         },
       ),
       const SliverToBoxAdapter(child: SizedBox(height: 28)),
-    ];
-  }
-
-  List<Widget> _discover(HomeProvider home) {
-    final others = home.companies
-        .where((c) => !home.isCompanySubscribed(c.slug))
-        .take(12)
-        .toList();
-    if (others.isEmpty) return const [];
-    return [
-      const SliverToBoxAdapter(child: _SectionTitle('Creators to follow')),
-      SliverList.builder(
-        itemCount: others.length,
-        itemBuilder: (context, index) => _companyRow(home, others[index]),
-      ),
     ];
   }
 
@@ -578,7 +564,8 @@ class _OnAirCard extends StatelessWidget {
 }
 
 class _NobodyLive extends StatelessWidget {
-  const _NobodyLive();
+  final bool followsAnyone;
+  const _NobodyLive({required this.followsAnyone});
 
   @override
   Widget build(BuildContext context) {
@@ -590,9 +577,9 @@ class _NobodyLive extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Stack(
+      child: Stack(
         children: [
-          Positioned.fill(
+          const Positioned.fill(
             child: BroadcastArcs(
               active: false,
               origin: Alignment(0.95, 1.1),
@@ -603,12 +590,12 @@ class _NobodyLive extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 130, 20),
+            padding: const EdgeInsets.fromLTRB(20, 20, 130, 20),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Nobody is on air',
                   style: TextStyle(
                     color: AppColors.textPrimary,
@@ -616,10 +603,12 @@ class _NobodyLive extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Streams show up here as soon as they start.',
-                  style: TextStyle(
+                  followsAnyone
+                      ? 'Streams show up here as soon as they start.'
+                      : 'Search for a creator and follow them to find them here.',
+                  style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 15,
                   ),

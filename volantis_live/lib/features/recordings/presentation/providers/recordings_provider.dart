@@ -58,7 +58,11 @@ class RecordingsProvider extends ChangeNotifier {
 
   void _onAudioStateChanged(AudioState state) {
     if (state.sourceType == AudioSourceType.recording) {
-      if (!state.isPlaying && currentRecording != null) {
+      final now = DateTime.now();
+      if (state.isPlaying) {
+        // Also while playing: the phone can close the app at any time
+        if (now.difference(_positionSavedAt).inSeconds >= 10) _savePosition();
+      } else if (currentRecording != null) {
         _onPlaybackInterrupted();
       }
       if (state.isPlaying && isCompleted) {
@@ -109,6 +113,9 @@ class RecordingsProvider extends ChangeNotifier {
         _downloadStatuses[download.recordingId] = download.status;
         _downloadProgress[download.recordingId] = download.downloadProgress;
       }
+      for (final task in DownloadManager.instance.pending) {
+        _downloadStatuses[task.id] = DownloadStatus.queued;
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('Error loading existing downloads: $e');
@@ -118,27 +125,11 @@ class RecordingsProvider extends ChangeNotifier {
   void _listenToDownloadUpdates() {
     final downloadManager = DownloadManager.instance;
     _downloadStatusSubscription =
-        downloadManager.downloadStatusStream.listen((status) {
-      if (status.status == DownloadStatus.downloaded) {
-        _downloadStatuses[status.recordingId] = DownloadStatus.downloaded;
-        _downloadProgress[status.recordingId] = 1.0;
-        notifyListeners();
-      } else if (status.status == DownloadStatus.downloading) {
-        _downloadStatuses[status.recordingId] = DownloadStatus.downloading;
-        _downloadProgress[status.recordingId] =
-            status.download?.downloadProgress ?? 0.0;
-        notifyListeners();
-      } else if (status.status == DownloadStatus.failed) {
-        _downloadStatuses[status.recordingId] = DownloadStatus.failed;
-        notifyListeners();
-      } else if (status.status == DownloadStatus.notDownloaded) {
-        _downloadStatuses[status.recordingId] = DownloadStatus.notDownloaded;
-        _downloadProgress[status.recordingId] = 0.0;
-        notifyListeners();
-      } else if (status.status == DownloadStatus.queued) {
-        _downloadStatuses[status.recordingId] = DownloadStatus.queued;
-        notifyListeners();
-      }
+        downloadManager.downloadStatusStream.listen((update) {
+      _downloadStatuses[update.recordingId] = update.status;
+      _downloadProgress[update.recordingId] =
+          update.status == DownloadStatus.downloaded ? 1.0 : 0.0;
+      notifyListeners();
     });
 
     _downloadProgressSubscription =
@@ -228,6 +219,12 @@ class RecordingsProvider extends ChangeNotifier {
 
     if (isSameRecording && AudioManager.instance.isRecordingActive) {
       await AudioManager.instance.togglePlayPause();
+      return;
+    }
+
+    // No need to use data, or to have any, for what is on the phone
+    if (getDownloadStatus(id) == DownloadStatus.downloaded &&
+        await playDownloadedRecording(id, startPosition: startPosition)) {
       return;
     }
 
@@ -416,122 +413,93 @@ class RecordingsProvider extends ChangeNotifier {
     Recording recording, {
     required String downloadUrl,
     String? companyName,
-    String? companySlug,
-    Function(double)? onProgress,
   }) async {
     final recordingId = recording.id;
 
     final status = getDownloadStatus(recordingId);
-    if (status == DownloadStatus.downloading ||
-        status == DownloadStatus.downloaded) {
+    if (status.isDownloading || status == DownloadStatus.downloaded) {
       return;
     }
 
-    _downloadStatuses[recordingId] = DownloadStatus.downloading;
+    _downloadStatuses[recordingId] = DownloadStatus.queued;
     _downloadProgress[recordingId] = 0.0;
     notifyListeners();
 
-    try {
-      final downloadManager = DownloadManager.instance;
-
-      await downloadManager.queueDownload(
-        recording: recording,
-        downloadUrl: downloadUrl,
-        companyName: companyName,
-        companySlug: companySlug,
-        fileType: recording.isVideo ? 'video' : 'audio',
-      );
-    } catch (e) {
-      _downloadStatuses[recordingId] = DownloadStatus.failed;
-      debugPrint('Failed to start download: $e');
-      notifyListeners();
-    }
+    await DownloadManager.instance.queueDownload(
+      recording: recording,
+      downloadUrl: downloadUrl,
+      companyName: companyName,
+      fileType: recording.isVideo ? 'video' : 'audio',
+    );
   }
 
-  Future<void> playDownloadedRecording(int recordingId) async {
+  /// Plays the copy on the phone, from where it was left. False when it can't.
+  Future<bool> playDownloadedRecording(
+    int recordingId, {
+    int? startPosition,
+  }) async {
+    final downloads = RecordingsDownloadsService.instance;
+    if (currentRecording?.id == recordingId &&
+        AudioManager.instance.isRecordingActive) {
+      if (!isPlaying) await AudioManager.instance.resume();
+      return true;
+    }
     try {
-      await _playlistPlayerProvider?.closePlayer();
+      // Takes a few seconds for a long recording, so before anything stops
+      final filePath = await downloads.getDecryptedFilePath(recordingId);
+      final download = (await downloads.getDownload(recordingId))!;
 
+      if (AudioManager.instance.isRecordingActive) _savePosition();
+      await _playlistPlayerProvider?.closePlayer();
       await AudioManager.instance.stop();
       await Future.delayed(const Duration(milliseconds: 100));
 
-      final downloadsService = RecordingsDownloadsService.instance;
-
-      final isDownloaded = await downloadsService.isRecordingDownloaded(
-        recordingId,
-      );
-      if (!isDownloaded) {
-        throw Exception('Recording not downloaded');
-      }
-
-      final filePath =
-          await downloadsService.getDecryptedFilePath(recordingId);
-      final download = await downloadsService.getDownload(recordingId);
-
-      currentRecording = Recording(
+      final recording = Recording(
         id: recordingId,
         companyId: 0,
-        title: download?.title ?? 'Downloaded Recording',
-        description: download?.description,
+        title: download.title,
+        description: download.description,
         s3Url: filePath,
         streamingUrl: filePath,
-        durationSeconds: download?.durationSeconds,
-        thumbnailUrl: download?.thumbnailUrl,
-        createdAt: download?.downloadedAt ?? DateTime.now(),
+        durationSeconds: download.durationSeconds,
+        thumbnailUrl: download.thumbnailUrl,
+        createdAt: download.downloadedAt,
       );
+      currentRecording = recording;
+      errorMessage = null;
 
-      // Route video downloads through PlaylistPlayerProvider for PiP support
-      if (currentRecording!.isVideo && _playlistPlayerProvider != null) {
-        await _playVideoRecording(currentRecording!, startPosition: download?.lastPosition);
-        return;
+      if (download.isVideo && _playlistPlayerProvider != null) {
+        await _playVideoRecording(recording);
+        return true;
       }
 
       isPlayerOpen = true;
       isFullScreen = true;
       isCompleted = false;
-      errorMessage = null;
       notifyListeners();
 
       await AudioManager.instance.playRecording(
         recordingId: recordingId,
-        title: download?.title ?? 'Downloaded Recording',
-        artist: download?.description ?? 'Volantis Live',
-        artworkUrl: download?.thumbnailUrl,
+        title: download.title,
+        artist: download.companyName ?? 'Volantis Live',
+        artworkUrl: download.thumbnailUrl,
         audioUrl: filePath,
-        duration: download?.durationSeconds != null
-            ? Duration(seconds: download!.durationSeconds!)
+        duration: download.durationSeconds != null
+            ? Duration(seconds: download.durationSeconds!)
             : null,
-        startPosition: download?.lastPosition != null &&
-                download!.lastPosition > 0
-            ? Duration(seconds: download.lastPosition)
-            : null,
+        startPosition: Duration(seconds: startPosition ?? download.lastPosition),
       );
+      return AudioManager.instance.isRecordingActive;
     } catch (e) {
-      errorMessage = 'Failed to play downloaded recording: ${e.toString()}';
+      errorMessage = 'Failed to play downloaded recording: $e';
       debugPrint(errorMessage);
       notifyListeners();
+      return false;
     }
   }
 
-  void cancelDownload(int recordingId) {
-    final downloadManager = DownloadManager.instance;
-    downloadManager.cancelDownload(recordingId);
-    _downloadStatuses[recordingId] = DownloadStatus.notDownloaded;
-    _downloadProgress[recordingId] = 0.0;
-    notifyListeners();
-  }
-
-  Future<void> deleteDownload(int recordingId) async {
-    try {
-      final downloadManager = DownloadManager.instance;
-      await downloadManager.deleteDownload(recordingId);
-      _downloadStatuses[recordingId] = DownloadStatus.notDownloaded;
-      _downloadProgress[recordingId] = 0.0;
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Failed to delete download: $e');
-    }
-  }
+  void cancelDownload(int recordingId) =>
+      DownloadManager.instance.cancelDownload(recordingId);
 
   Stream<Duration> get positionStream =>
       AudioManager.instance.positionStream.map((d) => d ?? Duration.zero);
@@ -572,9 +540,26 @@ class RecordingsProvider extends ChangeNotifier {
   bool get isLoading => isLoadingList;
   bool get hasActivePlayer => isPlayerOpen && currentRecording != null;
 
+  DateTime _positionSavedAt = DateTime.now();
+
   void _savePosition() {
-    if (currentRecording == null) return;
-    _service.updatePosition(currentRecording!.id, position.inSeconds);
+    final id = currentRecording?.id;
+    // Nothing is loaded yet at zero, so it would erase the real position
+    if (id == null || position == Duration.zero) return;
+    _positionSavedAt = DateTime.now();
+    // Fails without internet; the phone keeps its own note below
+    _service.updatePosition(id, position.inSeconds).ignore();
+
+    // Start over next time when it was as good as finished
+    final length = duration;
+    final finished =
+        length != null && length - position < const Duration(seconds: 10);
+    unawaited(
+      RecordingsDownloadsService.instance.updatePosition(
+        id,
+        finished ? 0 : position.inSeconds,
+      ),
+    );
   }
 
   @override

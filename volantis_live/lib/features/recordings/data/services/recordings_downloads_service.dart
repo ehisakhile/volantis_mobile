@@ -3,8 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../../../../core/constants/api_constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../services/encryption_service.dart';
 import '../models/recording_download.dart';
 
@@ -14,16 +13,14 @@ class RecordingsDownloadsService {
   Database? _database;
   final Dio _dio;
   final EncryptionService _encryptionService;
-  final FlutterSecureStorage _secureStorage;
+  late final String _downloadsDir;
 
   static const String _dbName = 'volantis_recordings_downloads.db';
   static const String _tableName = 'recording_downloads';
-  static const String _preferencesKey = 'recording_download_preferences';
+  static const String _wifiOnlyKey = 'download_over_wifi_only';
+  static const String _queueKey = 'download_queue';
 
-  RecordingsDownloadsService._(this._dio, this._encryptionService)
-    : _secureStorage = const FlutterSecureStorage(
-        aOptions: AndroidOptions(),
-      );
+  RecordingsDownloadsService._(this._dio, this._encryptionService);
 
   static RecordingsDownloadsService get instance {
     _instance ??= throw Exception(
@@ -39,6 +36,7 @@ class RecordingsDownloadsService {
 
     _instance = RecordingsDownloadsService._(dio, encryptionService);
     await _instance!._initDatabase();
+    await _instance!._removeBroken();
     return _instance!;
   }
 
@@ -95,19 +93,41 @@ class RecordingsDownloadsService {
     return _database!;
   }
 
-  /// Get downloads directory
-  Future<String> _getDownloadsDirectory() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final downloadsDir = Directory(path.join(dir.path, 'recordings_downloads'));
-
-    if (!await downloadsDir.exists()) {
-      await downloadsDir.create(recursive: true);
-    }
-
-    return downloadsDir.path;
+  /// iOS moves the app's folder on every update, so the folder of a saved path
+  /// can't be trusted, only the file name.
+  RecordingDownload _fromRow(Map<String, dynamic> row) {
+    final download = RecordingDownload.fromJson(row);
+    return download.copyWith(
+      localPath: path.join(_downloadsDir, path.basename(download.localPath)),
+    );
   }
 
-  /// Start downloading a recording
+  /// Clears what an interrupted download left behind. It would show as
+  /// downloading for ever and could not be started again.
+  Future<void> _removeBroken() async {
+    final dir = await getApplicationDocumentsDirectory();
+    _downloadsDir = path.join(dir.path, 'recordings_downloads');
+    final folder = Directory(_downloadsDir);
+    await folder.create(recursive: true);
+
+    final kept = <String>{};
+    for (final download in await getAllDownloads()) {
+      if (download.status == DownloadStatus.downloaded &&
+          File(download.localPath).existsSync()) {
+        kept.add(path.basename(download.localPath));
+      } else {
+        await deleteDownload(download.recordingId);
+      }
+    }
+    await for (final file in folder.list()) {
+      if (file is File && !kept.contains(path.basename(file.path))) {
+        await file.delete();
+      }
+    }
+  }
+
+  /// Download and store a recording. Leaves nothing behind when it fails or is
+  /// cancelled.
   Future<RecordingDownload> startDownload({
     required int recordingId,
     required String title,
@@ -120,40 +140,25 @@ class RecordingsDownloadsService {
     int? durationSeconds,
     String? fileType,
     Function(double)? onProgress,
+    CancelToken? cancelToken,
   }) async {
-    // Check if already downloaded AND file exists
-    final existing = await getDownload(recordingId);
-    if (existing != null && existing.status == DownloadStatus.downloaded) {
-      // Verify the file actually exists
-      final file = File(existing.localPath);
-      if (file.existsSync()) {
-        return existing;
-      }
-      // File doesn't exist - delete stale record and re-download
-      await deleteDownload(recordingId);
+    if (await isRecordingDownloaded(recordingId)) {
+      return (await getDownload(recordingId))!;
     }
+    await deleteDownload(recordingId);
 
-    // Check if there's a failed/incomplete download - delete it and re-download
-    if (existing != null && existing.status != DownloadStatus.downloaded) {
-      await deleteDownload(recordingId);
-    }
-
-    final downloadsDir = await _getDownloadsDirectory();
     final fileName =
         'recording_${recordingId}_${DateTime.now().millisecondsSinceEpoch}.enc';
-    final localPath = path.join(downloadsDir, fileName);
-
-    // Create temporary file path for downloading
-    final tempPath = path.join(downloadsDir, 'temp_$fileName');
+    final localPath = path.join(_downloadsDir, fileName);
+    final tempPath = path.join(_downloadsDir, 'temp_$fileName');
 
     try {
-      // Update status to downloading
       await _insertDownload(
         recordingId: recordingId,
         title: title,
         description: description,
         thumbnailUrl: thumbnailUrl,
-        localPath: tempPath,
+        localPath: localPath,
         fileSizeBytes: fileSizeBytes ?? 0,
         status: DownloadStatus.downloading,
         companyName: companyName,
@@ -162,45 +167,29 @@ class RecordingsDownloadsService {
         fileType: fileType,
       );
 
-      // Download the file
       await _dio.download(
         downloadUrl,
         tempPath,
+        cancelToken: cancelToken,
         onReceiveProgress: (received, total) {
-          if (total != -1) {
-            final progress = received / total;
-            onProgress?.call(progress);
-            _updateProgress(recordingId, progress);
-          }
+          if (total > 0) onProgress?.call(received / total);
         },
       );
-
-      // Encrypt the downloaded file
       await _encryptionService.encryptFile(tempPath, localPath);
+      if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
 
-      // Delete temp file
-      final tempFile = File(tempPath);
-      if (await tempFile.exists()) {
-        await tempFile.delete();
-      }
-
-      // Get final file size
-      final encryptedFile = File(localPath);
-      final finalSize = await encryptedFile.length();
-
-      // Update status to downloaded
       await _updateDownloadStatus(
         recordingId,
         DownloadStatus.downloaded,
-        localPath: localPath,
-        fileSizeBytes: finalSize,
+        fileSizeBytes: await File(localPath).length(),
       );
-
       return (await getDownload(recordingId))!;
-    } catch (e) {
-      // Update status to failed
-      await _updateDownloadStatus(recordingId, DownloadStatus.failed);
+    } catch (_) {
+      await deleteDownload(recordingId);
       rethrow;
+    } finally {
+      final temp = File(tempPath);
+      if (await temp.exists()) await temp.delete();
     }
   }
 
@@ -233,16 +222,6 @@ class RecordingsDownloadsService {
       'duration_seconds': durationSeconds,
       'file_type': fileType ?? 'audio',
     });
-  }
-
-  /// Update download progress
-  Future<void> _updateProgress(int recordingId, double progress) async {
-    await db.update(
-      _tableName,
-      {'download_progress': progress},
-      where: 'recording_id = ?',
-      whereArgs: [recordingId],
-    );
   }
 
   /// Update download status
@@ -279,7 +258,7 @@ class RecordingsDownloadsService {
     );
 
     if (results.isEmpty) return null;
-    return RecordingDownload.fromJson(results.first);
+    return _fromRow(results.first);
   }
 
   /// Get all downloads
@@ -299,7 +278,7 @@ class RecordingsDownloadsService {
       results = await db.query(_tableName, orderBy: 'downloaded_at DESC');
     }
 
-    return results.map((r) => RecordingDownload.fromJson(r)).toList();
+    return results.map(_fromRow).toList();
   }
 
   /// Get downloaded recordings only
@@ -342,10 +321,41 @@ class RecordingsDownloadsService {
       throw Exception('Downloaded file not found');
     }
 
-    // Decrypt to temp file for playback
-    final ext = download.fileType == 'video' ? '.mp4' : '.mp3';
-    final fileName = 'playback_$recordingId$ext';
-    return _encryptionService.decryptToTempFile(download.localPath, fileName);
+    final temp = (await getTemporaryDirectory()).path;
+    for (final ext in _playbackExtensions) {
+      final ready = File(path.join(temp, 'playback_$recordingId$ext'));
+      if (await ready.exists()) return ready.path;
+    }
+
+    final working = File(path.join(temp, 'playback_$recordingId.part'));
+    await _encryptionService.decryptFile(download.localPath, working.path);
+    final ext = await _extensionOf(working, video: download.isVideo);
+    final ready = await working.rename(
+      path.join(temp, 'playback_$recordingId$ext'),
+    );
+    return ready.path;
+  }
+
+  static const _playbackExtensions = [
+    '.mp3',
+    '.m4a',
+    '.mp4',
+    '.webm',
+    '.ogg',
+    '.wav',
+  ];
+
+  /// iOS refuses to play a file whose name doesn't match what is in it
+  static Future<String> _extensionOf(File file, {required bool video}) async {
+    final reader = await file.open();
+    final head = await reader.read(8);
+    await reader.close();
+    final text = String.fromCharCodes(head);
+    if (text.startsWith('OggS')) return '.ogg';
+    if (text.startsWith('RIFF')) return '.wav';
+    if (head.length > 3 && head[0] == 0x1A && head[1] == 0x45) return '.webm';
+    if (video) return '.mp4';
+    return text.length == 8 && text.substring(4) == 'ftyp' ? '.m4a' : '.mp3';
   }
 
   /// Update playback position
@@ -360,6 +370,11 @@ class RecordingsDownloadsService {
 
   /// Delete a download
   Future<void> deleteDownload(int recordingId) async {
+    final temp = (await getTemporaryDirectory()).path;
+    for (final ext in _playbackExtensions) {
+      final copy = File(path.join(temp, 'playback_$recordingId$ext'));
+      if (await copy.exists()) await copy.delete();
+    }
     final download = await getDownload(recordingId);
 
     if (download != null) {
@@ -379,16 +394,9 @@ class RecordingsDownloadsService {
 
   /// Delete all downloads
   Future<void> deleteAllDownloads() async {
-    final downloads = await getAllDownloads();
-
-    for (final download in downloads) {
-      final file = File(download.localPath);
-      if (await file.exists()) {
-        await file.delete();
-      }
+    for (final download in await getDownloadedRecordings()) {
+      await deleteDownload(download.recordingId);
     }
-
-    await db.delete(_tableName);
   }
 
   /// Get total storage used by downloads
@@ -413,48 +421,17 @@ class RecordingsDownloadsService {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
-  /// Save download preferences
-  Future<void> savePreferences(DownloadPreferences preferences) async {
-    await _secureStorage.write(
-      key: _preferencesKey,
-      value: preferences.toJson().toString(),
-    );
-  }
+  Future<bool> loadWifiOnly() async =>
+      (await SharedPreferences.getInstance()).getBool(_wifiOnlyKey) ?? true;
 
-  /// Load download preferences
-  Future<DownloadPreferences> loadPreferences() async {
-    final data = await _secureStorage.read(key: _preferencesKey);
-    if (data == null) return const DownloadPreferences();
+  Future<void> saveWifiOnly(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_wifiOnlyKey, value);
 
-    // Parse the stored string back to JSON
-    try {
-      final map = _parsePreferences(data);
-      return DownloadPreferences.fromJson(map);
-    } catch (_) {
-      return const DownloadPreferences();
-    }
-  }
+  Future<String?> loadQueue() async =>
+      (await SharedPreferences.getInstance()).getString(_queueKey);
 
-  Map<String, dynamic> _parsePreferences(String data) {
-    // Simple parsing for the stored string
-    final result = <String, dynamic>{};
-    final regex = RegExp(r"(\w+):\s*([^,})]+)");
-    for (final match in regex.allMatches(data)) {
-      final key = match.group(1)!;
-      var value = match.group(2)!.trim();
-
-      if (value == 'true') {
-        result[key] = true;
-      } else if (value == 'false') {
-        result[key] = false;
-      } else if (int.tryParse(value) != null) {
-        result[key] = int.parse(value);
-      } else {
-        result[key] = value;
-      }
-    }
-    return result;
-  }
+  Future<void> saveQueue(String value) async =>
+      (await SharedPreferences.getInstance()).setString(_queueKey, value);
 
   /// Dispose
   Future<void> dispose() async {

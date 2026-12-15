@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:floating/floating.dart';
 import 'package:video_player/video_player.dart';
@@ -285,10 +286,13 @@ class PlaylistPlayerProvider extends ChangeNotifier {
 
     await AudioManager.instance.activateSession();
 
-    final controller = VideoPlayerController.networkUrl(
-      Uri.parse(url),
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
+    final options = VideoPlayerOptions(mixWithOthers: true);
+    final controller = url.startsWith('/')
+        ? VideoPlayerController.file(File(url), videoPlayerOptions: options)
+        : VideoPlayerController.networkUrl(
+            Uri.parse(url),
+            videoPlayerOptions: options,
+          );
     _videoController = controller;
     controller.addListener(_onVideoStateChanged);
     _isPlaying = true;

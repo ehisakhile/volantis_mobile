@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -7,54 +8,61 @@ import '../features/recordings/data/services/recordings_downloads_service.dart';
 import '../features/recordings/data/models/recording_model.dart';
 import 'connectivity_service.dart';
 
-/// Download task for queue management
 class DownloadTask {
   final Recording recording;
   final String downloadUrl;
   final String fileType;
-  final Function(double) onProgress;
-  final Function(RecordingDownload) onComplete;
-  final Function(String) onError;
+  final String? companyName;
+  int attempts = 0;
 
   DownloadTask({
     required this.recording,
     required this.downloadUrl,
     required this.fileType,
-    required this.onProgress,
-    required this.onComplete,
-    required this.onError,
+    this.companyName,
   });
+
+  factory DownloadTask.fromJson(Map<String, dynamic> json) => DownloadTask(
+    recording: Recording.fromJson(json['recording'] as Map<String, dynamic>),
+    downloadUrl: json['url'] as String,
+    fileType: json['type'] as String,
+    companyName: json['company'] as String?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'recording': recording.toJson(),
+    'url': downloadUrl,
+    'type': fileType,
+    'company': companyName,
+  };
+
+  int get id => recording.id;
 }
 
-/// Download manager for handling recording downloads
-/// Manages download queue, network awareness, and coordination
+/// Downloads recordings one at a time, and only on the networks the user
+/// allows. A download that loses its network goes back to the front of the
+/// queue and starts again when there is one. What is still to be downloaded is
+/// remembered, so closing the app doesn't lose it.
 class DownloadManager {
   static DownloadManager? _instance;
+  static const _maxAttempts = 3;
 
   final RecordingsDownloadsService _downloadsService;
   final ConnectivityService _connectivityService;
-  final Dio _dio;
 
   final List<DownloadTask> _queue = [];
   DownloadTask? _currentTask;
-  bool _isProcessing = false;
-  bool _isPaused = false;
+  CancelToken? _cancelToken;
 
-  // Stream controllers for UI updates
-  final _downloadProgressController =
-      StreamController<DownloadProgress>.broadcast();
-  final _downloadStatusController =
-      StreamController<DownloadStatusUpdate>.broadcast();
+  final _progressController = StreamController<DownloadProgress>.broadcast();
+  final _statusController = StreamController<DownloadStatusUpdate>.broadcast();
 
-  // Max concurrent downloads
-  static const int maxConcurrentDownloads = 1;
+  final ValueNotifier<bool> _wifiOnly = ValueNotifier(true);
 
-  DownloadManager._(
-    this._downloadsService,
-    this._connectivityService,
-    this._dio,
-  ) {
-    _initConnectivityListener();
+  DownloadManager._(this._downloadsService, this._connectivityService) {
+    _connectivityService.onConnectivityResultChanged.listen(
+      (_) => _applyNetworkRule(),
+    );
   }
 
   static DownloadManager get instance {
@@ -64,261 +72,184 @@ class DownloadManager {
     return _instance!;
   }
 
-  /// Initialize the download manager
-  static Future<DownloadManager> init(Dio dio) async {
-    final connectivityService = ConnectivityService();
-    final downloadsService = RecordingsDownloadsService.instance;
-
-    _instance = DownloadManager._(downloadsService, connectivityService, dio);
-
-    return _instance!;
-  }
-
-  /// Initialize connectivity listener
-  void _initConnectivityListener() {
-    _connectivityService.onConnectivityResultChanged.listen((statuses) {
-      if (statuses.contains(ConnectivityResult.wifi) ||
-          statuses.contains(ConnectivityResult.ethernet)) {
-        // WiFi connected - resume if paused
-        if (_isPaused && _queue.isNotEmpty) {
-          _isPaused = false;
-          _processQueue();
-        }
-      } else if (statuses.contains(ConnectivityResult.mobile)) {
-        // Mobile data - check preferences
-        _checkAndPauseForMobileData();
-      } else if (statuses.contains(ConnectivityResult.none) || statuses.isEmpty) {
-        // No connection - pause downloads
-        _pauseAll();
-      }
-    });
-  }
-
-  /// Check if should pause for mobile data
-  Future<void> _checkAndPauseForMobileData() async {
-    final prefs = await _downloadsService.loadPreferences();
-    if (prefs.downloadOverWifiOnly && _currentTask != null) {
-      _isPaused = true;
-      _downloadStatusController.add(
-        DownloadStatusUpdate(
-          recordingId: _currentTask!.recording.id,
-          status: DownloadStatus.paused,
-        ),
+  static Future<DownloadManager> init() async {
+    final service = RecordingsDownloadsService.instance;
+    final manager = DownloadManager._(service, ConnectivityService());
+    manager._wifiOnly.value = await service.loadWifiOnly();
+    try {
+      final saved = jsonDecode(await service.loadQueue() ?? '[]') as List;
+      manager._queue.addAll(
+        saved.map((t) => DownloadTask.fromJson(t as Map<String, dynamic>)),
       );
+    } catch (e) {
+      debugPrint('Saved download queue not readable: $e');
     }
+    unawaited(manager._startNext());
+    return _instance = manager;
   }
 
-  /// Stream of download progress
   Stream<DownloadProgress> get downloadProgressStream =>
-      _downloadProgressController.stream;
+      _progressController.stream;
 
-  /// Stream of download status changes
   Stream<DownloadStatusUpdate> get downloadStatusStream =>
-      _downloadStatusController.stream;
+      _statusController.stream;
 
-  /// Check if recording is downloaded
-  Future<bool> isDownloaded(int recordingId) async {
-    return _downloadsService.isRecordingDownloaded(recordingId);
+  /// Running or waiting, in order
+  List<DownloadTask> get pending => {?_currentTask, ..._queue}.toList();
+
+  Future<void> _saveQueue() => _downloadsService.saveQueue(jsonEncode(pending));
+
+  /// Whether mobile data may be used. Remembered between launches.
+  ValueListenable<bool> get wifiOnly => _wifiOnly;
+
+  Future<void> setWifiOnly(bool value) async {
+    _wifiOnly.value = value;
+    _applyNetworkRule();
+    await _downloadsService.saveWifiOnly(value);
   }
 
-  /// Get download status
-  Future<DownloadStatus> getDownloadStatus(int recordingId) async {
-    // Check if in queue
-    if (_queue.any((t) => t.recording.id == recordingId)) {
-      return DownloadStatus.queued;
+  bool get networkAllowed => isNetworkAllowed(
+    _connectivityService.currentConnectivityResults ?? const [],
+    wifiOnly: _wifiOnly.value,
+  );
+
+  @visibleForTesting
+  static bool isNetworkAllowed(
+    List<ConnectivityResult> networks, {
+    required bool wifiOnly,
+  }) {
+    if (networks.contains(ConnectivityResult.wifi) ||
+        networks.contains(ConnectivityResult.ethernet)) {
+      return true;
     }
-    // Check if currently downloading
-    if (_currentTask?.recording.id == recordingId) {
-      return _isPaused ? DownloadStatus.paused : DownloadStatus.downloading;
-    }
-    // Check database
-    return _downloadsService.getDownloadStatus(recordingId);
+    return !wifiOnly && networks.any((n) => n != ConnectivityResult.none);
   }
 
-  /// Queue a recording for download
+  void _applyNetworkRule() {
+    if (networkAllowed) {
+      _startNext();
+      return;
+    }
+    final task = _currentTask;
+    if (task == null || (_cancelToken?.isCancelled ?? true)) return;
+    _queue.insert(0, task);
+    _cancelToken!.cancel();
+  }
+
   Future<void> queueDownload({
     required Recording recording,
     required String downloadUrl,
     String? companyName,
-    String? companySlug,
     String? fileType,
   }) async {
-    // Check if in queue
-    if (_queue.any((t) => t.recording.id == recording.id)) {
+    final alreadyRunning =
+        _currentTask?.id == recording.id &&
+        !(_cancelToken?.isCancelled ?? false);
+    if (alreadyRunning || _queue.any((t) => t.id == recording.id)) return;
+
+    if (await _downloadsService.isRecordingDownloaded(recording.id)) {
+      _emit(recording, DownloadStatus.downloaded);
       return;
     }
 
-    // Check if currently downloading
-    if (_currentTask?.recording.id == recording.id && !_isPaused) {
-      return;
-    }
-
-    // Check if already downloaded AND file exists (not stale)
-    final alreadyDownloaded = await isDownloaded(recording.id);
-    if (alreadyDownloaded) {
-      // Emit downloaded status and return
-      _downloadStatusController.add(
-        DownloadStatusUpdate(
-          recordingId: recording.id,
-          status: DownloadStatus.downloaded,
-        ),
-      );
-      return;
-    }
-
-    // Check database for stale records and delete them
-    final dbStatus = await _downloadsService.getDownloadStatus(recording.id);
-    if (dbStatus != DownloadStatus.notDownloaded) {
-      // Stale record - delete it
-      await _downloadsService.deleteDownload(recording.id);
-    }
-
-    final task = DownloadTask(
-      recording: recording,
-      downloadUrl: downloadUrl,
-      fileType: fileType ?? 'audio',
-      onProgress: (progress) {
-        _downloadProgressController.add(
-          DownloadProgress(recordingId: recording.id, progress: progress),
-        );
-      },
-      onComplete: (download) {
-        _downloadStatusController.add(
-          DownloadStatusUpdate(
-            recordingId: recording.id,
-            status: DownloadStatus.downloaded,
-            download: download,
-          ),
-        );
-        _processNext();
-      },
-      onError: (error) {
-        _downloadStatusController.add(
-          DownloadStatusUpdate(
-            recordingId: recording.id,
-            status: DownloadStatus.failed,
-            error: error,
-          ),
-        );
-        _processNext();
-      },
-    );
-
-    _queue.add(task);
-    _downloadStatusController.add(
-      DownloadStatusUpdate(
-        recordingId: recording.id,
-        status: DownloadStatus.queued,
+    _queue.add(
+      DownloadTask(
+        recording: recording,
+        downloadUrl: downloadUrl,
+        fileType: fileType ?? 'audio',
+        companyName: companyName,
       ),
     );
-
-    // Start processing if not already
-    if (!_isProcessing) {
-      _processQueue();
-    }
+    unawaited(_saveQueue());
+    _emit(recording, DownloadStatus.queued);
+    _startNext();
   }
 
-  /// Process the download queue
-  Future<void> _processQueue() async {
-    if (_isProcessing || _queue.isEmpty || _isPaused) return;
+  Future<void> _startNext() async {
+    if (_currentTask != null || _queue.isEmpty || !networkAllowed) return;
 
-    // Check network
-    final status = _connectivityService.currentConnectivityResult;
-    final prefs = await _downloadsService.loadPreferences();
-
-    // Check WiFi requirement
-    if (prefs.downloadOverWifiOnly) {
-      final hasWifi =
-          status == ConnectivityResult.wifi ||
-          status == ConnectivityResult.ethernet;
-      if (!hasWifi) {
-        return; // Wait for WiFi
-      }
-    }
-
-    _isProcessing = true;
-    _currentTask = _queue.removeAt(0);
+    final task = _currentTask = _queue.removeAt(0);
+    final token = _cancelToken = CancelToken();
+    final recording = task.recording;
+    var percent = -1;
+    _emit(recording, DownloadStatus.downloading);
 
     try {
-      _downloadStatusController.add(
-        DownloadStatusUpdate(
-          recordingId: _currentTask!.recording.id,
-          status: DownloadStatus.downloading,
-        ),
+      await _downloadsService.startDownload(
+        recordingId: recording.id,
+        title: recording.displayTitle,
+        description: recording.description,
+        thumbnailUrl: recording.thumbnailUrl,
+        downloadUrl: task.downloadUrl,
+        fileSizeBytes: recording.fileSizeBytes,
+        companyName: task.companyName,
+        durationSeconds: recording.durationSeconds,
+        fileType: task.fileType,
+        cancelToken: token,
+        onProgress: (progress) {
+          final now = (progress * 100).floor();
+          if (now == percent || token.isCancelled) return;
+          percent = now;
+          _progressController.add(
+            DownloadProgress(recordingId: recording.id, progress: progress),
+          );
+        },
       );
-
-      final download = await _downloadsService.startDownload(
-        recordingId: _currentTask!.recording.id,
-        title: _currentTask!.recording.title,
-        description: _currentTask!.recording.description,
-        thumbnailUrl: _currentTask!.recording.thumbnailUrl,
-        downloadUrl: _currentTask!.downloadUrl,
-        fileSizeBytes: _currentTask!.recording.fileSizeBytes,
-        companySlug: _currentTask!.recording.companyId.toString(),
-        durationSeconds: _currentTask!.recording.durationSeconds,
-        fileType: _currentTask!.fileType,
-        onProgress: _currentTask!.onProgress,
-      );
-
-      _currentTask!.onComplete(download);
+      _emit(recording, DownloadStatus.downloaded);
     } catch (e) {
-      _currentTask!.onError(e.toString());
+      if (token.isCancelled) {
+        // Either waiting for a network again, or dropped by the user
+        _emit(
+          recording,
+          _queue.contains(task)
+              ? DownloadStatus.queued
+              : DownloadStatus.notDownloaded,
+        );
+      } else if (_canRetry(e) && ++task.attempts < _maxAttempts) {
+        // Typically the phone put the app to sleep halfway
+        _queue.insert(0, task);
+        _emit(recording, DownloadStatus.queued);
+        await Future.delayed(const Duration(seconds: 2));
+      } else {
+        debugPrint('Download of ${recording.id} failed: $e');
+        _emit(recording, DownloadStatus.failed, error: e.toString());
+      }
     } finally {
-      _isProcessing = false;
       _currentTask = null;
+      _cancelToken = null;
     }
+    unawaited(_saveQueue());
+    unawaited(_startNext());
   }
 
-  /// Process next item in queue
-  void _processNext() {
-    Future.delayed(const Duration(milliseconds: 500), () {
-      _processQueue();
-    });
+  static bool _canRetry(Object error) =>
+      error is DioException && error.type != DioExceptionType.badResponse;
+
+  void _emit(Recording recording, DownloadStatus status, {String? error}) {
+    _statusController.add(
+      DownloadStatusUpdate(
+        recordingId: recording.id,
+        status: status,
+        title: recording.displayTitle,
+        thumbnailUrl: recording.thumbnailUrl,
+        error: error,
+      ),
+    );
   }
 
-  /// Pause all downloads
-  void _pauseAll() {
-    _isPaused = true;
-    if (_currentTask != null) {
-      _downloadStatusController.add(
-        DownloadStatusUpdate(
-          recordingId: _currentTask!.recording.id,
-          status: DownloadStatus.paused,
-        ),
-      );
-    }
-  }
-
-  /// Resume downloads
-  void resumeDownloads() {
-    if (_isPaused) {
-      _isPaused = false;
-      _processQueue();
-    }
-  }
-
-  /// Cancel a specific download
   void cancelDownload(int recordingId) {
-    // Remove from queue if queued
-    _queue.removeWhere((t) => t.recording.id == recordingId);
-
-    // If currently downloading, it will stop after current progress
-    if (_currentTask?.recording.id == recordingId) {
-      _downloadStatusController.add(
-        DownloadStatusUpdate(
-          recordingId: recordingId,
-          status: DownloadStatus.notDownloaded,
-        ),
-      );
-      _currentTask = null;
-      _isProcessing = false;
+    final waiting = _queue.where((t) => t.id == recordingId).firstOrNull;
+    _queue.removeWhere((t) => t.id == recordingId);
+    if (_currentTask?.id == recordingId) _cancelToken?.cancel();
+    unawaited(_saveQueue());
+    if (waiting != null) {
+      _emit(waiting.recording, DownloadStatus.notDownloaded);
     }
   }
 
-  /// Delete a downloaded recording
   Future<void> deleteDownload(int recordingId) async {
     await _downloadsService.deleteDownload(recordingId);
-    _downloadStatusController.add(
+    _statusController.add(
       DownloadStatusUpdate(
         recordingId: recordingId,
         status: DownloadStatus.notDownloaded,
@@ -326,34 +257,13 @@ class DownloadManager {
     );
   }
 
-  /// Get all downloaded recordings
-  Future<List<RecordingDownload>> getDownloadedRecordings() async {
-    return _downloadsService.getDownloadedRecordings();
-  }
-
-  /// Get download progress for a recording
-  double getDownloadProgress(int recordingId) {
-    if (_currentTask?.recording.id == recordingId) {
-      // Would need to track this - simplified for now
-      return 0.0;
+  Future<void> deleteAll() async {
+    for (final d in await _downloadsService.getDownloadedRecordings()) {
+      await deleteDownload(d.recordingId);
     }
-    return 0.0;
-  }
-
-  /// Get queue count
-  int get queueCount => _queue.length;
-
-  /// Check if currently downloading
-  bool get isDownloading => _isProcessing && _currentTask != null;
-
-  /// Dispose
-  void dispose() {
-    _downloadProgressController.close();
-    _downloadStatusController.close();
   }
 }
 
-/// Download progress event
 class DownloadProgress {
   final int recordingId;
   final double progress;
@@ -361,17 +271,18 @@ class DownloadProgress {
   DownloadProgress({required this.recordingId, required this.progress});
 }
 
-/// Download status update event
 class DownloadStatusUpdate {
   final int recordingId;
   final DownloadStatus status;
-  final RecordingDownload? download;
+  final String? title;
+  final String? thumbnailUrl;
   final String? error;
 
   DownloadStatusUpdate({
     required this.recordingId,
     required this.status,
-    this.download,
+    this.title,
+    this.thumbnailUrl,
     this.error,
   });
 }

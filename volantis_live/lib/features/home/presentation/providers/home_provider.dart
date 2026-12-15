@@ -347,12 +347,12 @@ class HomeProvider extends ChangeNotifier {
         ApiConstants.getCompanySearchEndpoint(query, limit: 20, offset: 0),
       );
 
-      print('API: Search results: ${response.data}');
-
       final results = (response.data as List<dynamic>)
           .map((json) => CompanyModel.fromJson(json))
           .toList();
 
+      // A slow answer to what was typed earlier
+      if (query != _searchQuery) return;
       _searchResults = results;
       _error = null;
     } on DioException catch (e) {

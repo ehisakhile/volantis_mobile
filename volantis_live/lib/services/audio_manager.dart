@@ -291,6 +291,8 @@ class AudioManager extends ChangeNotifier {
     _whepHandler?.unregisterExternalPlaybackControls();
 
     if (clearSourceType) {
+      // Take a recording that was closed off the lock screen
+      _whepHandler?.resetToLiveStreamMode();
       _currentState = const AudioState();
     } else {
       _currentState = _currentState.copyWith(
@@ -419,11 +421,7 @@ class AudioManager extends ChangeNotifier {
             _saveRecordingPosition();
           }
         },
-        // stop: () async {
-        //   await _stopAllAndClear();
-        // },
-        // skipNext: skipNext,
-        // skipPrevious: skipPrevious,
+        seek: seek,
       );
 
       final mediaItem = MediaItem(
@@ -567,6 +565,12 @@ class AudioManager extends ChangeNotifier {
       await _recordingPlayer?.seek(position);
       _currentState = _currentState.copyWith(position: position);
       _stateController.add(_currentState);
+      _whepHandler?.updateRecordingPlaybackState(
+        playing: _recordingPlayer?.playing ?? false,
+        position: position,
+        bufferedPosition: _recordingPlayer?.bufferedPosition,
+        speed: _recordingPlayer?.speed ?? 1.0,
+      );
     }
   }
 

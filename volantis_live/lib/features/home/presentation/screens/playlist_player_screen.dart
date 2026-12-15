@@ -107,7 +107,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
       },
       child: Scaffold(
         backgroundColor: _isFullScreenMode
-            ? const Color.fromARGB(255, 194, 128, 128)
+            ? Colors.black
             : _bg,
         body: SafeArea(
           top: !_isFullScreenMode,

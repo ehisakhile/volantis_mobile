@@ -30,7 +30,7 @@ class WhepAudioHandler extends BaseAudioHandler {
   _AudioPlaybackMode _playbackMode = _AudioPlaybackMode.liveStream;
   Future<void> Function()? _externalPlay;
   Future<void> Function()? _externalPause;
-  Future<void> Function()? _externalStop;
+  Future<void> Function(Duration)? _externalSeek;
   Future<void> Function()? _externalSkipNext;
   Future<void> Function()? _externalSkipPrevious;
   void Function(bool isPlaying, bool isConnecting)? onStateChanged;
@@ -155,8 +155,7 @@ class WhepAudioHandler extends BaseAudioHandler {
   @override
   Future<void> stop() async {
     if (_playbackMode == _AudioPlaybackMode.recording) {
-      if (_externalStop != null) await _externalStop!();
-      _playbackMode = _AudioPlaybackMode.liveStream;
+      if (_externalPause != null) await _externalPause!();
       playbackState.add(
         _buildState(playing: false, processingState: AudioProcessingState.idle),
       );
@@ -187,6 +186,9 @@ class WhepAudioHandler extends BaseAudioHandler {
     await stop();
     await super.stop();
   }
+
+  @override
+  Future<void> seek(Duration position) async => _externalSeek?.call(position);
 
   @override
   Future<void> skipToNext() async {
@@ -615,13 +617,13 @@ class WhepAudioHandler extends BaseAudioHandler {
   void registerExternalPlaybackControls({
     Future<void> Function()? play,
     Future<void> Function()? pause,
-    Future<void> Function()? stop,
+    Future<void> Function(Duration)? seek,
     Future<void> Function()? skipNext,
     Future<void> Function()? skipPrevious,
   }) {
     _externalPlay = play;
     _externalPause = pause;
-    _externalStop = stop;
+    _externalSeek = seek;
     _externalSkipNext = skipNext;
     _externalSkipPrevious = skipPrevious;
   }
@@ -629,7 +631,7 @@ class WhepAudioHandler extends BaseAudioHandler {
   void unregisterExternalPlaybackControls() {
     _externalPlay = null;
     _externalPause = null;
-    _externalStop = null;
+    _externalSeek = null;
     _externalSkipNext = null;
     _externalSkipPrevious = null;
   }
@@ -714,15 +716,15 @@ class WhepAudioHandler extends BaseAudioHandler {
     final controls = <MediaControl>[
       if (_externalSkipPrevious != null) MediaControl.skipToPrevious,
       playing ? MediaControl.pause : MediaControl.play,
-      MediaControl.stop,
       if (_externalSkipNext != null) MediaControl.skipToNext,
     ];
 
     playbackState.add(
       PlaybackState(
         controls: controls,
-        androidCompactActionIndices: [1, 2],
-        processingState: playing ? AudioProcessingState.ready : AudioProcessingState.idle,
+        androidCompactActionIndices: const [0],
+        // Idle would take the controls off the lock screen
+        processingState: AudioProcessingState.ready,
         playing: playing,
         updatePosition: position ?? Duration.zero,
         bufferedPosition: bufferedPosition ?? Duration.zero,
