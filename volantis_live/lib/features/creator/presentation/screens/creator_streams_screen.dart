@@ -11,11 +11,11 @@ class CreatorStreamsScreen extends StatefulWidget {
 }
 
 class _CreatorStreamsScreenState extends State<CreatorStreamsScreen> {
-  static const _bg = Color(0xFF0B1326);
-  static const _glassCard = Color(0xFF171F33);
-  static const _primary = Color(0xFF89CEFF);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
+  static const _bg = Color(0xFF070E1C);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
   static const _liveRed = Color(0xFFFF6C66);
 
   @override
@@ -190,11 +190,11 @@ class _StreamTile extends StatelessWidget {
 
   const _StreamTile({required this.stream});
 
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
 
   @override
   Widget build(BuildContext context) {
@@ -312,8 +312,8 @@ class _StreamTile extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
 
   @override
   Widget build(BuildContext context) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -273,17 +274,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(height: 4),
-              Container(
-                width: 60,
-                height: 3,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF3B82F6), Color(0xFFA78BFA)],
-                  ),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
               const SizedBox(height: 12),
 
               // Subtitle
@@ -315,7 +305,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
+                                  AppColors.onPrimary,
                                 ),
                               ),
                             )
@@ -331,8 +321,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B82F6),
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.onPrimary,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),

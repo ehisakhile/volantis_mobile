@@ -82,6 +82,9 @@ class Recording {
   };
 
   /// Get the full streaming URL
+  /// Title without the " - Recording" the server adds to past streams
+  String get displayTitle => title.replaceFirst(RegExp(r' - Recording$'), '');
+
   String getFullStreamingUrl(String baseUrl) {
     if (streamingUrl.startsWith('http')) {
       return streamingUrl;

@@ -28,11 +28,11 @@ class PlaylistVideoPlayer extends StatefulWidget {
 }
 
 class _PlaylistVideoPlayerState extends State<PlaylistVideoPlayer> {
-  static const _primary = Color(0xFF89CEFF);
-  static const _surface = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _outlineVar = Color(0xFF3E4850);
-  static const _onSurface = Color(0xFFDAE2FD);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _surface = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _outlineVar = Color(0xFF26375A);
+  static const _onSurface = Color(0xFFF3F7FD);
 
   ChewieController? _chewieController;
   bool _isFullScreen = false;

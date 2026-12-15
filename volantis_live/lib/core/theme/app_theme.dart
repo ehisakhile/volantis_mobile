@@ -20,7 +20,7 @@ class AppTheme {
         tertiary: AppColors.accent,
         surface: AppColors.surface,
         error: AppColors.error,
-        onPrimary: AppColors.textPrimary,
+        onPrimary: AppColors.onPrimary,
         onSecondary: AppColors.textPrimary,
         onSurface: AppColors.textPrimary,
         onError: AppColors.textPrimary,
@@ -73,7 +73,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.textPrimary,
+          foregroundColor: AppColors.onPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -190,7 +190,7 @@ class AppTheme {
           }
           return Colors.transparent;
         }),
-        checkColor: WidgetStateProperty.all(AppColors.textPrimary),
+        checkColor: WidgetStateProperty.all(AppColors.onPrimary),
         side: const BorderSide(color: AppColors.textSecondary, width: 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(4),

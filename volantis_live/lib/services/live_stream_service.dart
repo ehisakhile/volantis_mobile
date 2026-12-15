@@ -124,15 +124,17 @@ class LiveStreamService {
         throw Exception('Stream is missing a valid WebRTC playback URL (cf_webrtc_playback_url).');
       }
 
+      // Set first, so state events during the switch describe the new stream
+      _currentStream = stream;
       await AudioManager.instance.playLiveStream(
         streamUrl: whepUrl,
         title: stream.title,
         artist: stream.companyName,
         artworkUrl: stream.thumbnailUrl,
         streamId: stream.id,
+        video: stream.isVideo,
       );
 
-      _currentStream = stream;
       _notifyStateChange();
       debugPrint('Started stream: ${stream.title} with WHEP URL: $whepUrl');
     } catch (e) {
@@ -251,6 +253,7 @@ class LiveStreamData {
   final DateTime? startedAt;
   final String? whepUrl;
   final String? playbackUrl;
+  final bool isVideo;
 
   LiveStreamData({
     required this.id,
@@ -267,6 +270,7 @@ class LiveStreamData {
     this.startedAt,
     this.whepUrl,
     this.playbackUrl,
+    this.isVideo = false,
   });
 
   factory LiveStreamData.fromLiveStream(dynamic liveStream) {
@@ -285,6 +289,7 @@ class LiveStreamData {
       startedAt: liveStream.startedAt,
       whepUrl: liveStream.whepUrl,
       playbackUrl: liveStream.playbackUrl,
+      isVideo: liveStream.isVideo,
     );
   }
 }

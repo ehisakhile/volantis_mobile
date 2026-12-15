@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/widgets/live_ui.dart';
+import '../../data/models/recording_model.dart';
 import '../providers/recordings_provider.dart';
 
 /// Full-screen player bottom sheet — VolantisLive dark glass design
@@ -11,17 +13,17 @@ class FullScreenPlayerSheet extends StatelessWidget {
   const FullScreenPlayerSheet({super.key});
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _bg = Color(0xFF0B1326);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _surfaceBright = Color(0xFF2D3449);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _bg = Color(0xFF070E1C);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _surfaceBright = Color(0xFF26375A);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onPrimary = Color(0xFF04162B);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
 
   @override
   Widget build(BuildContext context) {
@@ -41,32 +43,6 @@ class FullScreenPlayerSheet extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              // Ambient glow
-              Positioned(
-                top: -60,
-                right: -60,
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _primary.withOpacity(0.06),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 80,
-                left: -60,
-                child: Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFD2BBFF).withOpacity(0.05),
-                  ),
-                ),
-              ),
-
               Column(
                 children: [
                   // ── Handle ────────────────────────────────────────────
@@ -150,32 +126,19 @@ class FullScreenPlayerSheet extends StatelessWidget {
 
   // ── Album art ─────────────────────────────────────────────────────────────
 
-  Widget _buildAlbumArt(recording) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: _primary.withOpacity(0.12),
-            blurRadius: 32,
-            spreadRadius: 4,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: recording.hasThumbnail
-            ? CachedNetworkImage(
-                imageUrl: recording.thumbnailUrl!,
-                width: 260,
-                height: 260,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => _artPlaceholder(),
-                errorWidget: (_, __, ___) => _artPlaceholder(),
-              )
-            : _artPlaceholder(),
-      ),
+  Widget _buildAlbumArt(Recording recording) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: recording.hasThumbnail
+          ? CachedNetworkImage(
+              imageUrl: recording.thumbnailUrl!,
+              width: 260,
+              height: 260,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => _artPlaceholder(),
+              errorWidget: (_, __, ___) => _artPlaceholder(),
+            )
+          : _artPlaceholder(),
     );
   }
 
@@ -187,17 +150,31 @@ class FullScreenPlayerSheet extends StatelessWidget {
         color: _surfaceHigh,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: const Icon(Icons.mic_rounded, color: _primary, size: 72),
+      child: const Stack(
+        alignment: Alignment.center,
+        children: [
+          BroadcastArcs(
+            active: false,
+            innerRadius: 60,
+            gap: 22,
+            origin: Alignment(0, 0.3),
+          ),
+          Align(
+            alignment: Alignment(0, 0.4),
+            child: Icon(Icons.mic_rounded, color: _primary, size: 56),
+          ),
+        ],
+      ),
     );
   }
 
   // ── Track info ────────────────────────────────────────────────────────────
 
-  Widget _buildTrackInfo(recording) {
+  Widget _buildTrackInfo(Recording recording) {
     return Column(
       children: [
         Text(
-          recording.title,
+          recording.displayTitle,
           style: const TextStyle(
             color: _onSurface,
             fontSize: 20,
@@ -303,55 +280,57 @@ class FullScreenPlayerSheet extends StatelessWidget {
         const SizedBox(width: 20),
 
         // Play / Pause / Loading — large gradient circle
-        Builder(builder: (context) {
-          final playerState = provider.playerState;
-          final playing = playerState.playing;
-          final isLoading =
-              playerState.processingState == ProcessingState.loading ||
-              playerState.processingState == ProcessingState.buffering;
+        Builder(
+          builder: (context) {
+            final playerState = provider.playerState;
+            final playing = playerState.playing;
+            final isLoading =
+                playerState.processingState == ProcessingState.loading ||
+                playerState.processingState == ProcessingState.buffering;
 
-          return GestureDetector(
-            onTap: () => provider.togglePlayPause(),
-            child: Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_primary, _primaryCont],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: _primary.withOpacity(0.3),
-                    blurRadius: 24,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 6),
+            return GestureDetector(
+              onTap: () => provider.togglePlayPause(),
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_primary, _primaryCont],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                ],
-              ),
-              child: Center(
-                child: isLoading
-                    ? const SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: CircularProgressIndicator(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primary.withOpacity(0.3),
+                      blurRadius: 24,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: CircularProgressIndicator(
+                            color: _onPrimary,
+                            strokeWidth: 3,
+                          ),
+                        )
+                      : Icon(
+                          playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
                           color: _onPrimary,
-                          strokeWidth: 3,
+                          size: 36,
                         ),
-                      )
-                    : Icon(
-                        playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        color: _onPrimary,
-                        size: 36,
-                      ),
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
 
         const SizedBox(width: 20),
 
@@ -387,7 +366,7 @@ class FullScreenPlayerSheet extends StatelessWidget {
             final currentSpeed = snapshot.data ?? 1.0;
             return PopupMenuButton<double>(
               initialValue: currentSpeed,
-              color: const Color(0xFF222A3D),
+              color: const Color(0xFF1A2740),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -401,11 +380,17 @@ class FullScreenPlayerSheet extends StatelessWidget {
                 _speedItem(2.0, currentSpeed),
               ],
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: _surfaceHigh,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: _outlineVar.withOpacity(0.5), width: 1),
+                  border: Border.all(
+                    color: _outlineVar.withOpacity(0.5),
+                    width: 1,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -421,7 +406,11 @@ class FullScreenPlayerSheet extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.expand_more_rounded, color: _outline, size: 14),
+                    const Icon(
+                      Icons.expand_more_rounded,
+                      color: _outline,
+                      size: 14,
+                    ),
                   ],
                 ),
               ),
@@ -472,7 +461,7 @@ class _Handle extends StatelessWidget {
       width: 36,
       height: 4,
       decoration: BoxDecoration(
-        color: const Color(0xFF3E4850),
+        color: const Color(0xFF26375A),
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -495,10 +484,10 @@ class _HeaderBtn extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: const Color(0xFF222A3D),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, color: const Color(0xFFBEC8D2), size: 20),
+        child: Icon(icon, color: const Color(0xFFA9B8CF), size: 20),
       ),
     );
   }
@@ -521,10 +510,10 @@ class _CtrlBtn extends StatelessWidget {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          color: const Color(0xFF222A3D),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(icon, color: const Color(0xFFDAE2FD), size: size),
+        child: Icon(icon, color: const Color(0xFFF3F7FD), size: size),
       ),
     );
   }

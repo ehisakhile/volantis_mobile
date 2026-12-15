@@ -48,6 +48,7 @@ class CompanyLiveStreamDetail {
   final String? webrtcPlaybackUrl;
   final String? hlsUrl;
   final DateTime? startedAt;
+  final bool isVideo;
 
   CompanyLiveStreamDetail({
     required this.id,
@@ -61,6 +62,7 @@ class CompanyLiveStreamDetail {
     this.webrtcPlaybackUrl,
     this.hlsUrl,
     this.startedAt,
+    this.isVideo = false,
   });
 
   factory CompanyLiveStreamDetail.fromJson(Map<String, dynamic> json) {
@@ -78,6 +80,7 @@ class CompanyLiveStreamDetail {
       startedAt: json['started_at'] != null
           ? DateTime.tryParse(json['started_at'])
           : null,
+      isVideo: json['stream_type'] == 'video',
     );
   }
 

@@ -400,13 +400,13 @@ class _SkipLink extends StatelessWidget {
 // ──────────────────────────────────────────────────────────────────────────────
 
 abstract class _OC {
-  static const background = Color(0xFF0B1326);
-  static const primary = Color(0xFF89CEFF);
-  static const primaryContainer = Color(0xFF0EA5E9);
+  static const background = Color(0xFF070E1C);
+  static const primary = Color(0xFF1FA8FF);
+  static const primaryContainer = Color(0xFF1FA8FF);
   static const onPrimaryFixed = Color(0xFF001E2F);
   static const secondary = Color(0xFFD2BBFF);
-  static const onSurface = Color(0xFFDAE2FD);
-  static const onSurfaceVariant = Color(0xFFBEC8D2);
+  static const onSurface = Color(0xFFF3F7FD);
+  static const onSurfaceVariant = Color(0xFFA9B8CF);
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

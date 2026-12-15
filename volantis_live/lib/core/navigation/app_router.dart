@@ -507,7 +507,9 @@ class _CompanyDetailsHandler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keyed so a link to another channel reloads a screen that is already open
     return CompanyDetailsScreen(
+      key: ValueKey(companySlug),
       companySlug: companySlug,
       isFromDeepLink: isFromDeepLink,
     );
@@ -525,7 +527,11 @@ class _StreamPlayerHandler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamPlayerScreen(companySlug: companySlug);
+    return StreamPlayerScreen(
+      key: ValueKey('$companySlug/$streamSlug'),
+      companySlug: companySlug,
+      streamSlug: streamSlug,
+    );
   }
 }
 
@@ -540,7 +546,12 @@ class _RecordingHandler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _CompanyDetailsHandler(companySlug: companySlug);
+    return CompanyDetailsScreen(
+      key: ValueKey('$companySlug/$recordingId'),
+      companySlug: companySlug,
+      isFromDeepLink: true,
+      recordingId: int.tryParse(recordingId),
+    );
   }
 }
 
@@ -558,6 +569,7 @@ class _PlaylistHandler extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PlaylistPlayerScreen(
+      key: ValueKey('$companySlug/$playlistSlug'),
       companySlug: companySlug,
       playlistSlug: playlistSlug,
       is_recording: isrecording,

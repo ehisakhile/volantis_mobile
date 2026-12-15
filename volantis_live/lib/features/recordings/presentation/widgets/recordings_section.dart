@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
+import '../../data/models/recording_model.dart';
 import '../providers/recordings_provider.dart';
 import 'recording_card.dart';
 import 'full_screen_player_sheet.dart';
@@ -11,7 +12,14 @@ import 'full_screen_player_sheet.dart';
 class RecordingsSection extends StatefulWidget {
   final String companySlug;
 
-  const RecordingsSection({super.key, required this.companySlug});
+  /// Opened once on arrival, when a shared link points at a recording
+  final int? openRecordingId;
+
+  const RecordingsSection({
+    super.key,
+    required this.companySlug,
+    this.openRecordingId,
+  });
 
   @override
   State<RecordingsSection> createState() => _RecordingsSectionState();
@@ -21,11 +29,11 @@ class _RecordingsSectionState extends State<RecordingsSection> {
   final _scrollController = ScrollController();
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
 
   @override
   void initState() {
@@ -33,6 +41,9 @@ class _RecordingsSectionState extends State<RecordingsSection> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<RecordingsProvider>().loadRecordings(widget.companySlug);
+      if (widget.openRecordingId != null) {
+        _openShared(widget.openRecordingId!);
+      }
     });
     _scrollController.addListener(_onScroll);
   }
@@ -51,15 +62,34 @@ class _RecordingsSectionState extends State<RecordingsSection> {
     super.dispose();
   }
 
+  Future<void> _openShared(int recordingId) async {
+    final recording =
+        await context.read<RecordingsProvider>().findRecording(recordingId);
+    if (!mounted) return;
+    if (recording == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This recording is not available')),
+      );
+      return;
+    }
+    _play(recording);
+  }
+
   void _openPlayer(BuildContext context, int recordingId) {
     final provider = context.read<RecordingsProvider>();
 
-    // Check if this recording is a video — route through PlaylistPlayerProvider
     final recording = provider.recordings.firstWhere(
       (r) => r.id == recordingId,
       orElse: () => provider.recordings.first,
     );
+    _play(recording);
+  }
 
+  void _play(Recording recording) {
+    final provider = context.read<RecordingsProvider>();
+    final recordingId = recording.id;
+
+    // Videos route through PlaylistPlayerProvider
     if (recording.isVideo) {
       provider.openRecording(recordingId);
       // Navigate to playlist player screen (standalone mode)

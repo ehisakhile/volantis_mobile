@@ -15,15 +15,15 @@ class RecordingCard extends StatelessWidget {
   final int? replayCount;
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _bg = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _bg = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onPrimary = Color(0xFF04162B);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
 
   const RecordingCard({
     super.key,
@@ -235,14 +235,14 @@ class _PlayBtn extends StatelessWidget {
         height: 34,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF89CEFF), Color(0xFF0EA5E9)],
+            colors: [Color(0xFF1FA8FF), Color(0xFF1FA8FF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF89CEFF).withOpacity(0.25),
+              color: const Color(0xFF1FA8FF).withOpacity(0.25),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -250,7 +250,7 @@ class _PlayBtn extends StatelessWidget {
         ),
         child: const Icon(
           Icons.play_arrow_rounded,
-          color: Color(0xFF00344D),
+          color: Color(0xFF04162B),
           size: 20,
         ),
       ),
@@ -271,12 +271,12 @@ class _MetaChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: const Color(0xFF88929B)),
+        Icon(icon, size: 12, color: const Color(0xFF7C8DA8)),
         const SizedBox(width: 3),
         Text(
           label,
           style: const TextStyle(
-            color: Color(0xFFBEC8D2),
+            color: Color(0xFFA9B8CF),
             fontSize: 11,
             fontWeight: FontWeight.w500,
           ),

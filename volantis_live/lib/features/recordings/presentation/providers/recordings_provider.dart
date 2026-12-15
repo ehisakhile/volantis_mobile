@@ -187,6 +187,19 @@ class RecordingsProvider extends ChangeNotifier {
     }
   }
 
+  /// A recording by id, loaded or not, or null when it can't be fetched
+  Future<Recording?> findRecording(int id) async {
+    for (final recording in recordings) {
+      if (recording.id == id) return recording;
+    }
+    try {
+      return await _service.getRecording(id);
+    } catch (e) {
+      debugPrint('Recording $id not available: $e');
+      return null;
+    }
+  }
+
   Future<void> loadWatchHistory({bool refresh = false}) async {
     if (refresh) {
       watchHistory = [];
@@ -314,6 +327,18 @@ class RecordingsProvider extends ChangeNotifier {
   void closePlayer() {
     _savePosition();
     AudioManager.instance.stop();
+    isPlayerOpen = false;
+    isFullScreen = true;
+    currentRecording = null;
+    isCompleted = false;
+    notifyListeners();
+  }
+
+  /// Hide the player because something else is taking over the sound. Doesn't
+  /// stop the audio itself, which would also stop whatever just started.
+  void yieldPlayback() {
+    if (!isPlayerOpen) return;
+    _savePosition();
     isPlayerOpen = false;
     isFullScreen = true;
     currentRecording = null;

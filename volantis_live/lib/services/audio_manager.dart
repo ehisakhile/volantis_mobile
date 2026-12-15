@@ -224,13 +224,12 @@ class AudioManager extends ChangeNotifier {
       );
       _whepHandler?.resetToLiveStreamMode();
     } else if (state.processingState == AudioProcessingState.error) {
+      // The handler tries again by itself. Keep the source, or the events of a
+      // successful retry would be ignored above while the sound plays.
       _currentState = _currentState.copyWith(
         isPlaying: false,
-        isConnecting: false,
-        sourceType: AudioSourceType.none,
-        error: _whepHandler?.lastError ?? 'Unknown error',
+        isConnecting: true,
       );
-      _whepHandler?.resetToLiveStreamMode();
     } else {
       _currentState = _currentState.copyWith(
         isPlaying: state.playing,
@@ -298,6 +297,7 @@ class AudioManager extends ChangeNotifier {
         isPlaying: false,
         isConnecting: false,
         sourceType: AudioSourceType.none,
+        clearError: true,
       );
     }
     _stateController.add(_currentState);
@@ -310,6 +310,7 @@ class AudioManager extends ChangeNotifier {
     required String artist,
     String? artworkUrl,
     int? streamId,
+    bool video = false,
   }) async {
     debugPrint('[AudioManager] Playing live stream: $title');
 
@@ -335,6 +336,7 @@ class AudioManager extends ChangeNotifier {
         title: title,
         artist: artist,
         artworkUrl: artworkUrl,
+        video: video,
       );
 
       debugPrint('[AudioManager] initStream done, calling play()...');
@@ -530,6 +532,12 @@ class AudioManager extends ChangeNotifier {
 
     if (_currentState.sourceType == AudioSourceType.liveStream) {
       await _whepHandler?.play();
+      _currentState = _currentState.copyWith(
+        isPlaying: _whepHandler?.isConnected ?? false,
+      );
+      _stateController.add(_currentState);
+      notifyListeners();
+      return;
     } else if (_currentState.sourceType == AudioSourceType.recording) {
       _recordingPlayer?.play(); // do not await
     }
@@ -607,15 +615,9 @@ class AudioManager extends ChangeNotifier {
     _whepHandler?.setMuted(muted);
   }
 
-  bool get isMuted => _whepHandler != null && _whepHandler!.audioTrack != null
-      ? !_whepHandler!.audioTrack!.enabled
-      : false;
+  bool get isMuted => _whepHandler?.isMuted ?? false;
 
-  void toggleMute() {
-    if (_whepHandler?.audioTrack != null) {
-      _whepHandler!.setMuted(!isMuted);
-    }
-  }
+  void toggleMute() => setMuted(!isMuted);
 
   void reset() {
     debugPrint('[AudioManager] reset() called');

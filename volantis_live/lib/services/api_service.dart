@@ -315,11 +315,6 @@ class ApiService {
     print(
       'API Service: isLoggedIn check - token exists: ${token != null && token.isNotEmpty}',
     );
-    if (token != null && token.isNotEmpty) {
-      print('API Service: Token found: ${token.substring(0, 20)}...');
-    } else {
-      print('API Service: No token found');
-    }
     return token != null && token.isNotEmpty;
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../services/api_service.dart';
+import '../../../../services/audio_manager.dart';
 import '../../../../services/live_stream_service.dart';
 import '../../../../services/subscriptions_service.dart';
 import '../../../../services/review_manager.dart';
@@ -24,6 +25,7 @@ class LiveStream {
   final DateTime? startedAt;
   final String? whepUrl;
   final String? playbackUrl;
+  final bool isVideo;
 
   LiveStream({
     required this.id,
@@ -40,6 +42,7 @@ class LiveStream {
     this.startedAt,
     this.whepUrl,
     this.playbackUrl,
+    this.isVideo = false,
   });
 
   factory LiveStream.fromJson(Map<String, dynamic> json) {
@@ -68,6 +71,7 @@ class LiveStream {
           : null,
       whepUrl: whepUrl,
       playbackUrl: playbackUrl,
+      isVideo: json['stream_type'] == 'video',
     );
   }
 
@@ -86,6 +90,7 @@ class LiveStream {
     DateTime? startedAt,
     String? whepUrl,
     String? playbackUrl,
+    bool? isVideo,
   }) {
     return LiveStream(
       id: id ?? this.id,
@@ -102,6 +107,7 @@ class LiveStream {
       startedAt: startedAt ?? this.startedAt,
       whepUrl: whepUrl ?? this.whepUrl,
       playbackUrl: playbackUrl ?? this.playbackUrl,
+      isVideo: isVideo ?? this.isVideo,
     );
   }
 }
@@ -139,8 +145,19 @@ class StreamsProvider extends ChangeNotifier {
   bool _isConnecting = false;
   String? _playerError;
   StreamSubscription? _streamSubscription;
+  StreamSubscription? _audioSubscription;
+  bool _hasEnded = false;
+  bool _hasPlayed = false;
+  Timer? _nextStreamTimer;
 
   StreamsProvider() {
+    // A recording takes over the sound, so the live player goes away
+    _audioSubscription = AudioManager.instance.stateStream.listen((state) {
+      if (_isPlayerOpen && state.sourceType == AudioSourceType.recording) {
+        _resetPlayer();
+        notifyListeners();
+      }
+    });
     _streamSubscription = _liveStreamService.stateStream.listen(
       _onStreamStateChanged,
     );
@@ -148,32 +165,74 @@ class StreamsProvider extends ChangeNotifier {
 
   void _onStreamStateChanged(LiveStreamState state) {
     debugPrint('[StreamsProvider] _onStreamStateChanged: isPlaying=${state.isPlaying}, isConnecting=${state.isConnecting}, hasLiveStream=${state.liveStream != null}');
+    final live = state.liveStream;
+    // While switching, the old stream may still report
+    if (live != null && _currentStream != null && live.id != _currentStream!.id) {
+      return;
+    }
     _isPlaying = state.isPlaying;
     _isMuted = state.isMuted;
     _isConnecting = state.isConnecting;
-    _playerError = state.error;
-    if (state.liveStream != null) {
-      _currentStream = LiveStream(
-        id: state.liveStream!.id,
-        title: state.liveStream!.title,
-        slug: state.liveStream!.slug,
-        companyId: state.liveStream!.companyId,
-        companySlug: state.liveStream!.companySlug,
-        companyName: state.liveStream!.companyName,
-        companyLogoUrl: state.liveStream!.companyLogoUrl,
-        isLive: state.liveStream!.isLive,
-        viewerCount: state.liveStream!.viewerCount,
-        totalViews: state.liveStream!.totalViews,
-        thumbnailUrl: state.liveStream!.thumbnailUrl,
-        startedAt: state.liveStream!.startedAt,
-        whepUrl: state.liveStream!.whepUrl,
-        playbackUrl: state.liveStream!.playbackUrl,
-      );
-    } else if (!_isPlayerOpen) {
-      _currentStream = null;
+    if (_isPlaying) _hasPlayed = true;
+    if (state.error == 'stream_ended') {
+      if (_isPlayerOpen && !_hasEnded) _onStreamEnded();
+    } else {
+      _playerError = state.error;
     }
+    if (live == null && !_isPlayerOpen) _currentStream = null;
     debugPrint('[StreamsProvider] after update: _isPlaying=$_isPlaying, _isConnecting=$_isConnecting, _isPlayerOpen=$_isPlayerOpen');
     notifyListeners();
+  }
+
+  /// The broadcast is over. The player stays open to say so, and watches for the
+  /// creator coming back, for example when they switch from audio to video.
+  void _onStreamEnded() {
+    _hasEnded = true;
+    _isPlaying = false;
+    _isConnecting = false;
+    _stopViewerCountPolling();
+    refreshActive();
+    var checks = 0;
+    _nextStreamTimer?.cancel();
+    _nextStreamTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
+      if (nextStream != null || ++checks > 40) {
+        timer.cancel();
+      } else {
+        refreshActive();
+      }
+    });
+  }
+
+  bool get hasEnded => _hasEnded;
+
+  /// Whether this stream has played since it was opened, so a new attempt is a
+  /// reconnection.
+  bool get hasPlayed => _hasPlayed;
+
+  /// After the current stream ended: a newer one from the same creator.
+  LiveStream? get nextStream {
+    final current = _currentStream;
+    if (!_hasEnded || current == null) return null;
+    for (final stream in _liveStreams) {
+      if (stream.companySlug == current.companySlug && stream.id > current.id) {
+        return stream;
+      }
+    }
+    return null;
+  }
+
+  /// Everyone on air, the creators the user follows first.
+  List<LiveStream> get liveFollowedFirst => [
+    ..._liveStreams.where((s) => _followedSlugs.contains(s.companySlug)),
+    ..._liveStreams.where((s) => !_followedSlugs.contains(s.companySlug)),
+  ];
+
+  /// Update who is on air without a loading state or an error on screen.
+  Future<void> refreshActive() async {
+    try {
+      await _fetchActiveStreams();
+      notifyListeners();
+    } catch (_) {}
   }
 
   // Getters
@@ -364,10 +423,9 @@ class StreamsProvider extends ChangeNotifier {
       return true; // Indicates same stream already playing
     }
 
+    _resetPlayer();
     _currentStream = stream;
     _isPlayerOpen = true;
-    _isPlayerExpanded = true;
-    _isPlaying = false;
     _isConnecting = true;
     _error = null;
     notifyListeners();
@@ -383,15 +441,15 @@ class StreamsProvider extends ChangeNotifier {
       // Same stream - show continue listening
       _isPlayerOpen = true;
       _isPlayerExpanded = true;
-      _isPlaying = true;
+      _isPlaying = AudioManager.instance.isPlaying;
       notifyListeners();
       return true; // Indicates same stream (continue listening)
     }
 
     // Different stream - close old one and play new (ensures single stream)
+    _resetPlayer();
     _currentStream = stream;
     _isPlayerOpen = true;
-    _isPlayerExpanded = true;
     _isPlaying = false; // Start with not playing, will be set to true when connected
     _isConnecting = true;
     _error = null;
@@ -414,6 +472,7 @@ class StreamsProvider extends ChangeNotifier {
             _currentStream = stream.copyWith(
               whepUrl: whepUrl,
               playbackUrl: whepUrl,
+              isVideo: data['stream_type'] == 'video',
             );
           }
         }
@@ -424,7 +483,7 @@ class StreamsProvider extends ChangeNotifier {
 
     // Validate that we have a WHEP URL before attempting to connect
     if (whepUrl == null || whepUrl.isEmpty) {
-      _error = 'Unable to retrieve stream URL. Please try again later.';
+      _playerError = 'Unable to retrieve stream URL. Please try again later.';
       _isConnecting = false;
       _isPlaying = false;
       notifyListeners();
@@ -449,6 +508,7 @@ class StreamsProvider extends ChangeNotifier {
       startedAt: activeStream.startedAt,
       whepUrl: whepUrl,
       playbackUrl: whepUrl,
+      isVideo: activeStream.isVideo,
     );
 
     await _liveStreamService.switchStream(liveStreamData);
@@ -505,6 +565,20 @@ class StreamsProvider extends ChangeNotifier {
 
     // This will cleanup WebRTC via the callback and stop the stream
     await _liveStreamService.stopStream();
+    _resetPlayer();
+    notifyListeners();
+
+    debugPrint('Player closed, notifying ReviewManager of livestream end');
+
+    ReviewManager().onLivestreamEnded();
+  }
+
+  void _resetPlayer() {
+    _stopViewerCountPolling();
+    _nextStreamTimer?.cancel();
+    _hasEnded = false;
+    _hasPlayed = false;
+    _playerError = null;
     _isPlayerOpen = false;
     _isPlayerExpanded = true;
     _isPlaying = false;
@@ -514,11 +588,6 @@ class StreamsProvider extends ChangeNotifier {
     _currentViewerCount = 0;
     _currentPeakViewers = 0;
     _currentTotalViews = 0;
-    notifyListeners();
-
-    debugPrint('Player closed, notifying ReviewManager of livestream end');
-
-    ReviewManager().onLivestreamEnded();
   }
 
   /// Toggle play/pause
@@ -537,6 +606,8 @@ class StreamsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _streamSubscription?.cancel();
+    _audioSubscription?.cancel();
+    _nextStreamTimer?.cancel();
     _viewerCountPollingTimer?.cancel();
     super.dispose();
   }

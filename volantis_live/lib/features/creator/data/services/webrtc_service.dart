@@ -202,11 +202,9 @@ class WebRTCService {
 
       await _peerConnection!.setLocalDescription(offer);
 
-      final sdpWithCodecs = _modifySdpForOpus(offer.sdp ?? '');
-
       debugPrint('WebRTCService: Sending WHIP request to $_whipEndpoint');
 
-      final whipResponse = await _postWhipOffer(sdpWithCodecs);
+      final whipResponse = await _postWhipOffer(offer.sdp ?? '');
 
       await _peerConnection!.setRemoteDescription(
         RTCSessionDescription(
@@ -225,37 +223,6 @@ class WebRTCService {
       debugPrint('WebRTCService: Error during initialization: $e');
       rethrow;
     }
-  }
-
-  String _modifySdpForOpus(String sdp) {
-    final lines = sdp.split('\n');
-    final modifiedLines = <String>[];
-    bool opusFound = false;
-
-    for (var line in lines) {
-      if (line.contains('a=rtpmap:')) {
-        if (line.contains('opus/48000')) {
-          opusFound = true;
-          if (!line.contains('minptime=10')) {
-            final parts = line.split(' ');
-            if (parts.length >= 2) {
-              modifiedLines.add('${parts[0]} ${parts[1]}/2');
-            } else {
-              modifiedLines.add(line);
-            }
-            modifiedLines.add('a=fmtp:111 minptime=10;useinbandfec=1');
-            continue;
-          }
-        }
-      }
-      modifiedLines.add(line);
-    }
-
-    if (!opusFound) {
-      modifiedLines.add('a=fmtp:111 minptime=10;useinbandfec=1');
-    }
-
-    return modifiedLines.join('\n');
   }
 
   Future<Map<String, dynamic>> _postWhipOffer(String sdp) async {

@@ -1,25 +1,26 @@
 import 'package:flutter/material.dart';
 
-/// Web-app-aligned dark-mode color tokens for Connect feature
-/// These are sourced from the web app's Volantis Connect theme for visual uniformity
+import '../../../core/constants/app_colors.dart';
+
+/// The app palette under the names the Connect screens use
 class ConnectColors {
   ConnectColors._();
 
   // Background & surface
-  static const Color bg = Color(0xFF0C0C0B);
-  static const Color bgSubtle = Color(0xFF141413);
-  static const Color bgCard = Color(0xFF181817);
-  static const Color surfaceLight = Color(0xFF1A2235);
+  static const Color bg = AppColors.background;
+  static const Color bgSubtle = AppColors.surface;
+  static const Color bgCard = AppColors.surface;
+  static const Color surfaceLight = AppColors.surfaceVariant;
 
   // Text
-  static const Color text = Color(0xFFF0EFED);
-  static const Color textSecondary = Color(0xFFA8A5A0);
-  static const Color textTertiary = Color(0xFF6B6966);
+  static const Color text = AppColors.textPrimary;
+  static const Color textSecondary = AppColors.textSecondary;
+  static const Color textTertiary = AppColors.textTertiary;
 
   // Interactive
-  static const Color accent = Color(0xFF4A9EFF);
-  static const Color accentHover = Color(0xFF6FB3FF);
-  static const Color accentDark = Color(0xFF1E3A5F);
+  static const Color accent = AppColors.primary;
+  static const Color accentHover = AppColors.primaryLight;
+  static const Color accentDark = Color(0xFF12395F);
 
   // Semantic
   static const Color success = Color(0xFF16A34A);
@@ -27,12 +28,12 @@ class ConnectColors {
   static const Color warning = Color(0xFFCA8A04);
 
   // Borders & dividers
-  static const Color border = Color(0xFF2A2A27);
-  static const Color borderHover = Color(0xFF3A3A36);
+  static const Color border = AppColors.secondaryLight;
+  static const Color borderHover = Color(0xFF38507D);
 
-  // Secondary colors (from web app)
-  static const Color accentPurple = Color(0xFFA78BFA);
-  static const Color accentBlue = Color(0xFF3B82F6);
+  // Secondary colors
+  static const Color accentPurple = AppColors.primaryLight;
+  static const Color accentBlue = AppColors.primary;
 
   // Utility
   static const Color disabled = Color(0xFF4B5563);

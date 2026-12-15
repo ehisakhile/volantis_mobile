@@ -33,20 +33,20 @@ class _HomeScreenState extends State<HomeScreen>
   late GuestHomeProvider _guestProvider;
 
   // ── Design tokens (mirroring the VolantisLive auth system) ───────────────
-  static const _bg = Color(0xFF0B1326);
-  static const _surface = Color(0xFF131B2E);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _surfaceBright = Color(0xFF2D3449);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
+  static const _bg = Color(0xFF070E1C);
+  static const _surface = Color(0xFF101A2E);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _surfaceBright = Color(0xFF26375A);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
   static const _secondary = Color(0xFFD2BBFF);
   static const _tertiary = Color(0xFFFFB3AD);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
-  static const _onPrimary = Color(0xFF00344D);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
+  static const _onPrimary = Color(0xFF04162B);
 
   @override
   void initState() {
@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen>
           const Positioned(
             top: -40,
             right: -60,
-            child: _GlowBlob(color: Color(0x0D89CEFF), size: 260),
+            child: _GlowBlob(color: Color(0x0D1FA8FF), size: 260),
           ),
           const Positioned(
             bottom: 120,
@@ -155,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen>
           const Positioned(
             top: -40,
             right: -60,
-            child: _GlowBlob(color: Color(0x0D89CEFF), size: 260),
+            child: _GlowBlob(color: Color(0x0D1FA8FF), size: 260),
           ),
           const Positioned(
             bottom: 120,
@@ -2246,7 +2246,7 @@ class _HomeScreenState extends State<HomeScreen>
               height: 80,
               decoration: BoxDecoration(
                 color: isOfflineError
-                    ? const Color(0xFF0EA5E9).withOpacity(0.15)
+                    ? const Color(0xFF1FA8FF).withOpacity(0.15)
                     : const Color(0xFF93000A).withOpacity(0.15),
                 shape: BoxShape.circle,
               ),
@@ -2256,7 +2256,7 @@ class _HomeScreenState extends State<HomeScreen>
                     : Icons.error_outline_rounded,
                 size: 36,
                 color: isOfflineError
-                    ? const Color(0xFF89CEFF)
+                    ? const Color(0xFF1FA8FF)
                     : const Color(0xFFFFB4AB),
               ),
             ),
@@ -2341,8 +2341,8 @@ class _IconBtn extends StatelessWidget {
 
   const _IconBtn({required this.icon, required this.onTap, this.badge = false});
 
-  static const _bg = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
+  static const _bg = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
 
   @override
   Widget build(BuildContext context) {
@@ -2394,7 +2394,7 @@ class _CompanyAvatar extends StatelessWidget {
       height: size,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        color: Color(0xFF222A3D),
+        color: Color(0xFF1A2740),
       ),
       clipBehavior: Clip.hardEdge,
       child: _CompanyLogoContent(company: company),
@@ -2428,7 +2428,7 @@ class _FallbackIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Center(
-      child: Icon(Icons.business_rounded, size: 28, color: Color(0xFF89CEFF)),
+      child: Icon(Icons.business_rounded, size: 28, color: Color(0xFF1FA8FF)),
     );
   }
 }
@@ -2450,11 +2450,11 @@ class _FollowPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: isFollowed
-              ? const Color(0xFF89CEFF).withOpacity(0.15)
-              : const Color(0xFF89CEFF),
+              ? const Color(0xFF1FA8FF).withOpacity(0.15)
+              : const Color(0xFF1FA8FF),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: const Color(0xFF89CEFF).withOpacity(0.5),
+            color: const Color(0xFF1FA8FF).withOpacity(0.5),
             width: 1,
           ),
         ),
@@ -2462,8 +2462,8 @@ class _FollowPill extends StatelessWidget {
           isFollowed ? 'Following' : 'Follow',
           style: TextStyle(
             color: isFollowed
-                ? const Color(0xFF89CEFF)
-                : const Color(0xFF00344D),
+                ? const Color(0xFF1FA8FF)
+                : const Color(0xFF04162B),
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -2519,11 +2519,11 @@ class _PrimaryBtn extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFF89CEFF),
+          color: const Color(0xFF1FA8FF),
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF89CEFF).withOpacity(0.2),
+              color: const Color(0xFF1FA8FF).withOpacity(0.2),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -2532,7 +2532,7 @@ class _PrimaryBtn extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            color: Color(0xFF00344D),
+            color: Color(0xFF04162B),
             fontWeight: FontWeight.w800,
             fontSize: 14,
           ),

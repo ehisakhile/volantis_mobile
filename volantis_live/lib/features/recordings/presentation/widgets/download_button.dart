@@ -11,10 +11,10 @@ class DownloadButton extends StatelessWidget {
   final VoidCallback? onDownloadComplete;
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
 
   const DownloadButton({
     super.key,
@@ -137,12 +137,12 @@ class _IconTile extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: const Color(0xFF222A3D),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: color == const Color(0xFF89CEFF)
+            color: color == const Color(0xFF1FA8FF)
                 ? color.withOpacity(0.3)
-                : const Color(0xFF3E4850).withOpacity(0.4),
+                : const Color(0xFF26375A).withOpacity(0.4),
             width: 1,
           ),
         ),
@@ -168,7 +168,7 @@ class _CircleTile extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: const Color(0xFF222A3D),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(10),
         ),
         alignment: Alignment.center,
@@ -189,11 +189,11 @@ class DownloadProgressIndicator extends StatelessWidget {
   final DownloadStatus status;
   final VoidCallback? onCancel;
 
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _outlineVar = Color(0xFF3E4850);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _outlineVar = Color(0xFF26375A);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
 
   const DownloadProgressIndicator({
     super.key,
@@ -213,7 +213,7 @@ class DownloadProgressIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF101A2E),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

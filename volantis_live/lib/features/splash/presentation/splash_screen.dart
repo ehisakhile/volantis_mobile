@@ -72,9 +72,9 @@ class _SplashScreenState extends State<SplashScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              const Color(0xFF0B1326),
-              const Color(0xFF131B2E),
-              const Color(0xFF0B1326),
+              const Color(0xFF070E1C),
+              const Color(0xFF101A2E),
+              const Color(0xFF070E1C),
             ],
           ),
         ),
@@ -84,7 +84,7 @@ class _SplashScreenState extends State<SplashScreen>
               top: -100,
               left: -100,
               child: _GlowBlob(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.15),
+                color: const Color(0xFF1FA8FF).withValues(alpha: 0.15),
                 size: 300,
               ),
             ),
@@ -133,7 +133,7 @@ class _SplashScreenState extends State<SplashScreen>
                         'Two ways to bring people together, all in one place.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Color(0xFFBEC8D2),
+                          color: Color(0xFFA9B8CF),
                           fontSize: 16,
                           height: 1.45,
                         ),
@@ -144,7 +144,7 @@ class _SplashScreenState extends State<SplashScreen>
                           Expanded(
                             child: _ProductCard(
                               icon: Icons.podcasts_rounded,
-                              color: Color(0xFF89CEFF),
+                              color: Color(0xFF1FA8FF),
                               name: 'VolantisLive',
                               purpose: 'Broadcast & discover',
                             ),
@@ -167,7 +167,7 @@ class _SplashScreenState extends State<SplashScreen>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF88929B),
+                          color: Color(0xFF7C8DA8),
                           letterSpacing: 1.6,
                         ),
                       ),
@@ -198,7 +198,7 @@ class _VolantisMark extends StatelessWidget {
         border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0EA5E9).withValues(alpha: 0.20),
+            color: const Color(0xFF1FA8FF).withValues(alpha: 0.20),
             blurRadius: 40,
           ),
         ],
@@ -209,7 +209,7 @@ class _VolantisMark extends StatelessWidget {
           children: [
             Expanded(
               child: ColoredBox(
-                color: Color(0xFF0EA5E9),
+                color: Color(0xFF1FA8FF),
                 child: Center(
                   child: Icon(
                     Icons.graphic_eq_rounded,

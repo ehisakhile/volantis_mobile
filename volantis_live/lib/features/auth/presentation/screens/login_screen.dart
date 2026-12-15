@@ -308,17 +308,17 @@ class _LoginScreenState extends State<LoginScreen>
 // ═══════════════════════════════════════════════════════════════════════════════
 
 abstract class AuthColors {
-  static const bg = Color(0xFF0B1326);
-  static const glassCard = Color(0xFF171F33);
-  static const surfaceHigh = Color(0xFF222A3D);
-  static const primary = Color(0xFF89CEFF);
-  static const primaryCont = Color(0xFF0EA5E9);
+  static const bg = Color(0xFF070E1C);
+  static const glassCard = Color(0xFF101A2E);
+  static const surfaceHigh = Color(0xFF1A2740);
+  static const primary = Color(0xFF1FA8FF);
+  static const primaryCont = Color(0xFF1FA8FF);
   static const secondary = Color(0xFFD2BBFF);
-  static const onPrimary = Color(0xFF00344D);
-  static const onSurface = Color(0xFFDAE2FD);
-  static const onVariant = Color(0xFFBEC8D2);
-  static const outline = Color(0xFF88929B);
-  static const outlineVar = Color(0xFF3E4850);
+  static const onPrimary = Color(0xFF04162B);
+  static const onSurface = Color(0xFFF3F7FD);
+  static const onVariant = Color(0xFFA9B8CF);
+  static const outline = Color(0xFF7C8DA8);
+  static const outlineVar = Color(0xFF26375A);
 }
 
 // ── Top bar ──────────────────────────────────────────────────────────────────
@@ -640,7 +640,7 @@ class AuthFeatureCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF101A2E),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -705,7 +705,7 @@ class AuthStatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF101A2E),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

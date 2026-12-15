@@ -2,7 +2,17 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:audio_service/audio_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+
+class _WhepException implements Exception {
+  final int? statusCode;
+  final String? body;
+  _WhepException(this.statusCode, this.body);
+
+  @override
+  String toString() => 'WHEP error $statusCode: $body';
+}
 
 enum _AudioPlaybackMode { liveStream, recording }
 
@@ -27,6 +37,11 @@ class WhepAudioHandler extends BaseAudioHandler {
   
   final RTCVideoRenderer _audioRenderer = RTCVideoRenderer();
 
+  /// The picture of a video livestream, and whether one is arriving.
+  final RTCVideoRenderer videoRenderer = RTCVideoRenderer();
+  final ValueNotifier<bool> hasVideo = ValueNotifier(false);
+  bool _wantVideo = false;
+
   static const _iceServerUrls = [
     'stun:stun.cloudflare.com:3478',
     'stun:stun.l.google.com:19302',
@@ -46,6 +61,7 @@ class WhepAudioHandler extends BaseAudioHandler {
   // as active before any notification can be shown.
   WhepAudioHandler() {
     _audioRenderer.initialize();
+    videoRenderer.initialize();
     playbackState.add(
       _buildState(playing: false, processingState: AudioProcessingState.ready),
     );
@@ -56,8 +72,10 @@ class WhepAudioHandler extends BaseAudioHandler {
     required String title,
     required String artist,
     String? artworkUrl,
+    bool video = false,
   }) async {
     _streamUrl = streamUrl;
+    _wantVideo = video;
 
     // ── NOTIFICATION FIX #2 ───────────────────────────────────────────────────
     // mediaItem MUST be populated before playbackState flips to playing:true.
@@ -205,6 +223,13 @@ class WhepAudioHandler extends BaseAudioHandler {
         init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
       );
 
+      if (_wantVideo) {
+        await _pc!.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
+        );
+      }
+
       // Register onTrack before createOffer to avoid missing the first event
       _pc!.onTrack = (RTCTrackEvent event) {
         final track = event.track;
@@ -238,6 +263,10 @@ class WhepAudioHandler extends BaseAudioHandler {
             developer.log('WHEP: Audio track received — setting playing:true', name: 'WHEP_DIAGNOSTICS');
           }
         } else if (track.kind == 'video') {
+          if (event.streams.isNotEmpty && videoRenderer.textureId != null) {
+            videoRenderer.srcObject = event.streams.first;
+            hasVideo.value = true;
+          }
           developer.log('WHEP DIAGNOSTICS: Remote VIDEO track available (ID: ${track.id})', name: 'WHEP_DIAGNOSTICS');
         }
       };
@@ -358,7 +387,7 @@ class WhepAudioHandler extends BaseAudioHandler {
 
       if (response.statusCode != 201 && response.statusCode != 200) {
         developer.log('WHEP HTTP ERROR ${response.statusCode}: ${response.data}', name: 'WHEP');
-        throw Exception('WHEP error ${response.statusCode}: ${response.data}');
+        throw _WhepException(response.statusCode, response.data);
       }
 
       final answerSdp = response.data ?? '';
@@ -384,8 +413,8 @@ class WhepAudioHandler extends BaseAudioHandler {
       developer.log('WHEP connection error: $_lastError\n$st', name: 'WHEP');
       
       bool isStreamEnded = false;
-      if (e is DioException) {
-        final statusCode = e.response?.statusCode;
+      if (e is _WhepException) {
+        final statusCode = e.statusCode;
         if (statusCode == 404 || statusCode == 403) {
           isStreamEnded = true;
           developer.log('WHEP: Stream appears to have ended (HTTP $statusCode)');
@@ -449,6 +478,8 @@ class WhepAudioHandler extends BaseAudioHandler {
     _statsTimer?.cancel();
     _statsTimer = null;
     _audioRenderer.srcObject = null;
+    if (videoRenderer.textureId != null) videoRenderer.srcObject = null;
+    hasVideo.value = false;
     _remoteStream = null;
     _audioTrack = null;
     _isConnecting = false;
@@ -512,6 +543,8 @@ class WhepAudioHandler extends BaseAudioHandler {
 
   void _startStatsLogging() {
     _statsTimer?.cancel();
+    int lastAudioPackets = 0;
+    int stalledTicks = 0;
     _statsTimer = Timer.periodic(const Duration(seconds: 4), (timer) async {
       if (_pc == null || _isDisposed) {
         timer.cancel();
@@ -541,6 +574,26 @@ class WhepAudioHandler extends BaseAudioHandler {
               videoPackets = int.tryParse(values['packetsReceived']?.toString() ?? '0') ?? 0;
             }
           }
+        }
+
+        // When the broadcaster reconnects they get a new session, and this
+        // connection stays "connected" to the old one with nothing arriving.
+        stalledTicks = audioPackets > 0 && audioPackets == lastAudioPackets
+            ? stalledTicks + 1
+            : 0;
+        lastAudioPackets = audioPackets;
+        if (stalledTicks >= 2 && _isPlaying) {
+          timer.cancel();
+          _isPlaying = false;
+          playbackState.add(
+            _buildState(
+              playing: false,
+              processingState: AudioProcessingState.buffering,
+            ),
+          );
+          onStateChanged?.call(false, true);
+          _scheduleReconnect();
+          return;
         }
 
         final logMsg = '[WHEP DIAGNOSTICS WEBRTC STATS]\n'
@@ -696,6 +749,7 @@ class WhepAudioHandler extends BaseAudioHandler {
     _reconnectTimer?.cancel();
     await _cleanupPeerConnection();
     await _audioRenderer.dispose();
+    await videoRenderer.dispose();
     developer.log('WHEP: Handler disposed');
   }
 
@@ -703,6 +757,15 @@ class WhepAudioHandler extends BaseAudioHandler {
   bool get isConnecting => _isConnecting;
   String? get lastError => _lastError;
   MediaStreamTrack? get audioTrack => _audioTrack;
+
+  /// Turns the picture on or off, which needs a new connection. Off saves data.
+  Future<void> setVideoWanted(bool wanted) async {
+    if (_wantVideo == wanted) return;
+    _wantVideo = wanted;
+    if (_pc == null || _isDisposed) return;
+    await _disconnect();
+    await _connect();
+  }
 
   bool _isMuted = false;
   double _volume = 1.0;

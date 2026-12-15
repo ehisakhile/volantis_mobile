@@ -22,7 +22,7 @@ class _CreatorMainScreenState extends State<CreatorMainScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _indicatorCtrl;
 
-  static const _surface = Color(0xFF0B1326);
+  static const _surface = Color(0xFF070E1C);
 
   static const _navItems = [
     _NavItem(
@@ -104,7 +104,7 @@ class _VolantisNavBar extends StatelessWidget {
   final List<_NavItem> items;
   final ValueChanged<int> onTap;
 
-  static const _bg = Color(0xFF060E20);
+  static const _bg = Color(0xFF070E1C);
 
   const _VolantisNavBar({
     required this.currentIndex,
@@ -118,7 +118,7 @@ class _VolantisNavBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: _bg,
         border: const Border(
-          top: BorderSide(color: Color(0xFF1A2540), width: 1),
+          top: BorderSide(color: Color(0xFF1E2C47), width: 1),
         ),
         boxShadow: [
           BoxShadow(
@@ -153,9 +153,9 @@ class _NavTab extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _outline = Color(0xFF88929B);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _outline = Color(0xFF7C8DA8);
 
   const _NavTab({
     required this.item,
@@ -181,8 +181,8 @@ class _NavTab extends StatelessWidget {
                 gradient: isSelected
                     ? const LinearGradient(
                         colors: [
-                          Color(0x2689CEFF),
-                          Color(0x140EA5E9),
+                          Color(0x261FA8FF),
+                          Color(0x141FA8FF),
                         ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,

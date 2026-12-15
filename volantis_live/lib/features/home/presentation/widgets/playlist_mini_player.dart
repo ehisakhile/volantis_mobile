@@ -97,7 +97,7 @@ class _VideoMiniWindow extends StatefulWidget {
 }
 
 class _VideoMiniWindowState extends State<_VideoMiniWindow> {
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _outlineVar = Color(0xFF26375A);
 
   static const double _width = 200;
   static const double _aspect = 16 / 9;
@@ -127,7 +127,7 @@ class _VideoMiniWindowState extends State<_VideoMiniWindow> {
                   color: Colors.transparent,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B1326),
+                      color: const Color(0xFF070E1C),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: _outlineVar, width: 1),
                       boxShadow: [
@@ -258,13 +258,13 @@ class _AudioMiniBar extends StatelessWidget {
     required this.onClose,
   });
 
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _surface = Color(0xFF060E20);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onPrimary = Color(0xFF04162B);
+  static const _surface = Color(0xFF070E1C);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
 
   @override
   Widget build(BuildContext context) {

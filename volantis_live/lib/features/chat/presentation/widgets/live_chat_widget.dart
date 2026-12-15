@@ -281,7 +281,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
             children: [
               const Icon(
                 Icons.chat_bubble_outline,
-                color: Color(0xFF38BDF8),
+                color: Color(0xFF1FA8FF),
                 size: 16,
               ),
               Positioned(
@@ -324,7 +324,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
     if (_isLoading && _messages.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(
-          color: Color(0xFF38BDF8),
+          color: Color(0xFF1FA8FF),
           strokeWidth: 2,
         ),
       );
@@ -390,11 +390,11 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFF38BDF8),
+          color: const Color(0xFF1FA8FF),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF38BDF8).withOpacity(0.3),
+              color: const Color(0xFF1FA8FF).withOpacity(0.3),
               blurRadius: 12,
             ),
           ],
@@ -453,13 +453,13 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF38BDF8).withOpacity(0.08),
+        color: const Color(0xFF1FA8FF).withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.2)),
+        border: Border.all(color: const Color(0xFF1FA8FF).withOpacity(0.2)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.reply, color: Color(0xFF38BDF8), size: 14),
+          const Icon(Icons.reply, color: Color(0xFF1FA8FF), size: 14),
           const SizedBox(width: 8),
           Expanded(
             child: RichText(
@@ -470,7 +470,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
                         ? (widget.companyName ?? 'Host')
                         : '@${_replyTo!.username} ',
                     style: const TextStyle(
-                      color: Color(0xFF38BDF8),
+                      color: Color(0xFF1FA8FF),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -563,14 +563,14 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF38BDF8).withOpacity(0.1),
+                      color: const Color(0xFF1FA8FF).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
                         const Icon(
                           Icons.reply,
-                          color: Color(0xFF38BDF8),
+                          color: Color(0xFF1FA8FF),
                           size: 14,
                         ),
                         const SizedBox(width: 8),
@@ -580,7 +580,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
                                 ? (widget.companyName ?? 'Host')
                                 : '@${replyTo.username}',
                             style: const TextStyle(
-                              color: Color(0xFF38BDF8),
+                              color: Color(0xFF1FA8FF),
                               fontSize: 12,
                             ),
                             maxLines: 1,
@@ -626,7 +626,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(
-                            color: Color(0xFF38BDF8),
+                            color: Color(0xFF1FA8FF),
                           ),
                         ),
                         counterText: '',
@@ -649,7 +649,7 @@ class _LiveChatWidgetState extends State<LiveChatWidget> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF38BDF8),
+                            color: const Color(0xFF1FA8FF),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -747,7 +747,7 @@ class _ChatMessageItem extends StatelessWidget {
                               Text(
                                 companyName ?? 'Creator',
                                 style: const TextStyle(
-                                  color: Color(0xFF38BDF8),
+                                  color: Color(0xFF1FA8FF),
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -772,7 +772,7 @@ class _ChatMessageItem extends StatelessWidget {
                                 child: const Text(
                                   'HOST',
                                   style: TextStyle(
-                                    color: Color(0xFF38BDF8),
+                                    color: Color(0xFF1FA8FF),
                                     fontSize: 9,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.5,
@@ -862,15 +862,15 @@ class _ChatMessageItem extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const LinearGradient(
-            colors: [Color(0xFF38BDF8), Color(0xFF8B5CF6)],
+            colors: [Color(0xFF1FA8FF), Color(0xFF8B5CF6)],
           ),
           border: Border.all(
-            color: const Color(0xFF38BDF8).withOpacity(0.4),
+            color: const Color(0xFF1FA8FF).withOpacity(0.4),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF38BDF8).withOpacity(0.2),
+              color: const Color(0xFF1FA8FF).withOpacity(0.2),
               blurRadius: 8,
             ),
           ],

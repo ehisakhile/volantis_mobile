@@ -13,16 +13,16 @@ class CreatorHomeScreen extends StatefulWidget {
 }
 
 class _CreatorHomeScreenState extends State<CreatorHomeScreen> {
-  static const _bg = Color(0xFF0B1326);
-  static const _surface = Color(0xFF131B2E);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
+  static const _bg = Color(0xFF070E1C);
+  static const _surface = Color(0xFF101A2E);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
   static const _secondary = Color(0xFFD2BBFF);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
   static const _liveRed = Color(0xFFFF6C66);
 
   @override
@@ -85,7 +85,7 @@ class _CreatorHomeScreenState extends State<CreatorHomeScreen> {
       padding: const EdgeInsets.all(20),
       decoration: const BoxDecoration(
         color: _surface,
-        border: Border(bottom: BorderSide(color: Color(0xFF1A2540))),
+        border: Border(bottom: BorderSide(color: Color(0xFF1E2C47))),
       ),
       child: Row(
         children: [
@@ -328,7 +328,7 @@ class _CreatorHomeScreenState extends State<CreatorHomeScreen> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1a1f3a), Color(0xFF131B2E)],
+          colors: [Color(0xFF1a1f3a), Color(0xFF101A2E)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -554,7 +554,7 @@ class _StreamTypeButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: disabled
               ? Colors.grey.withOpacity(0.3)
-              : const Color(0xFF89CEFF),
+              : const Color(0xFF1FA8FF),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -562,14 +562,14 @@ class _StreamTypeButton extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: disabled ? Colors.grey : const Color(0xFF00344D),
+              color: disabled ? Colors.grey : const Color(0xFF04162B),
               size: 20,
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
-                color: disabled ? Colors.grey : const Color(0xFF00344D),
+                color: disabled ? Colors.grey : const Color(0xFF04162B),
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -599,18 +599,18 @@ class _ActionButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF171F33),
+          color: const Color(0xFF101A2E),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withOpacity(0.05)),
         ),
         child: Column(
           children: [
-            Icon(icon, color: const Color(0xFF89CEFF), size: 24),
+            Icon(icon, color: const Color(0xFF1FA8FF), size: 24),
             const SizedBox(height: 8),
             Text(
               label,
               style: const TextStyle(
-                color: Color(0xFFBEC8D2),
+                color: Color(0xFFA9B8CF),
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -639,7 +639,7 @@ class _ChatSheetState extends State<_ChatSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.7,
       decoration: const BoxDecoration(
-        color: Color(0xFF131B2E),
+        color: Color(0xFF101A2E),
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -658,7 +658,7 @@ class _ChatSheetState extends State<_ChatSheet> {
             child: Text(
               'Live Chat',
               style: TextStyle(
-                color: Color(0xFFDAE2FD),
+                color: Color(0xFFF3F7FD),
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
@@ -677,11 +677,11 @@ class _ChatSheetState extends State<_ChatSheet> {
                     children: [
                       CircleAvatar(
                         radius: 16,
-                        backgroundColor: const Color(0xFF222A3D),
+                        backgroundColor: const Color(0xFF1A2740),
                         child: Text(
                           (message.username ?? 'U')[0].toUpperCase(),
                           style: const TextStyle(
-                            color: Color(0xFF89CEFF),
+                            color: Color(0xFF1FA8FF),
                             fontSize: 12,
                           ),
                         ),
@@ -694,7 +694,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                             Text(
                               message.username ?? 'Anonymous',
                               style: const TextStyle(
-                                color: Color(0xFF89CEFF),
+                                color: Color(0xFF1FA8FF),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -702,7 +702,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                             Text(
                               message.content,
                               style: const TextStyle(
-                                color: Color(0xFFDAE2FD),
+                                color: Color(0xFFF3F7FD),
                                 fontSize: 14,
                               ),
                             ),
@@ -718,15 +718,15 @@ class _ChatSheetState extends State<_ChatSheet> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
-              color: Color(0xFF171F33),
-              border: Border(top: BorderSide(color: Color(0xFF1A2540))),
+              color: Color(0xFF101A2E),
+              border: Border(top: BorderSide(color: Color(0xFF1E2C47))),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _controller,
-                    style: const TextStyle(color: Color(0xFFDAE2FD)),
+                    style: const TextStyle(color: Color(0xFFF3F7FD)),
                     decoration: InputDecoration(
                       hintText: 'Send a message...',
                       hintStyle: TextStyle(
@@ -737,7 +737,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                         borderSide: BorderSide.none,
                       ),
                       filled: true,
-                      fillColor: const Color(0xFF222A3D),
+                      fillColor: const Color(0xFF1A2740),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
@@ -756,12 +756,12 @@ class _ChatSheetState extends State<_ChatSheet> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: const BoxDecoration(
-                      color: Color(0xFF89CEFF),
+                      color: Color(0xFF1FA8FF),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.send,
-                      color: Color(0xFF00344D),
+                      color: Color(0xFF04162B),
                       size: 20,
                     ),
                   ),

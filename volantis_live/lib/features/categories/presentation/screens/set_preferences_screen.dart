@@ -15,20 +15,20 @@ class SetPreferencesScreen extends StatefulWidget {
 class _SetPreferencesScreenState extends State<SetPreferencesScreen> {
   final ScrollController _scrollController = ScrollController();
 
-  static const _bg = Color(0xFF0B1326);
-  static const _surface = Color(0xFF131B2E);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _surfaceBright = Color(0xFF2D3449);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
+  static const _bg = Color(0xFF070E1C);
+  static const _surface = Color(0xFF101A2E);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _surfaceBright = Color(0xFF26375A);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
   static const _secondary = Color(0xFFD2BBFF);
   static const _tertiary = Color(0xFFFFB3AD);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
-  static const _onPrimary = Color(0xFF00344D);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
+  static const _onPrimary = Color(0xFF04162B);
 
   @override
   void initState() {
@@ -62,7 +62,7 @@ class _SetPreferencesScreenState extends State<SetPreferencesScreen> {
           const Positioned(
             top: -40,
             right: -60,
-            child: _GlowBlob(color: Color(0x0D89CEFF), size: 260),
+            child: _GlowBlob(color: Color(0x0D1FA8FF), size: 260),
           ),
           const Positioned(
             bottom: 120,
@@ -419,17 +419,17 @@ class _CategoryCard extends StatelessWidget {
     required this.onTap,
   });
 
-  static const _bg = Color(0xFF0B1326);
-  static const _surface = Color(0xFF131B2E);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _surfaceBright = Color(0xFF2D3449);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _onPrimary = Color(0xFF00344D);
+  static const _bg = Color(0xFF070E1C);
+  static const _surface = Color(0xFF101A2E);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _surfaceBright = Color(0xFF26375A);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _onPrimary = Color(0xFF04162B);
 
   Color _parseColor(String colorHex) {
     try {

@@ -210,13 +210,13 @@ class _LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1326),
+      backgroundColor: const Color(0xFF070E1C),
       body: Center(
         child: SizedBox(
           width: 40,
           height: 40,
           child: CircularProgressIndicator(
-            color: const Color(0xFF0EA5E9),
+            color: const Color(0xFF1FA8FF),
             strokeWidth: 3,
           ),
         ),

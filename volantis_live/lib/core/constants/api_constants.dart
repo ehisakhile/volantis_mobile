@@ -3,7 +3,11 @@ class ApiConstants {
   ApiConstants._();
 
   // Base URL - Production API
-  static const String baseUrl = 'https://api-dev.volantislive.com';
+  /// Override for testing: --dart-define=API_BASE_URL=http://127.0.0.1:8000
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api-dev.volantislive.com',
+  );
 
   // API Version
   static const String apiVersion = 'v1';

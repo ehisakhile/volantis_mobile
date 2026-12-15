@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:floating/floating.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/navigation/safe_back.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import '../../../home/data/models/playlist_model.dart';
@@ -28,16 +29,16 @@ class PlaylistPlayerScreen extends StatefulWidget {
   State<PlaylistPlayerScreen> createState() => _PlaylistPlayerScreenState();
 }
 
-const _bg = Color(0xFF0B1326);
-const _glassCard = Color(0xFF171F33);
-const _surfaceHigh = Color(0xFF222A3D);
-const _primary = Color(0xFF89CEFF);
-const _primaryCont = Color(0xFF0EA5E9);
-const _onPrimary = Color(0xFF00344D);
-const _onSurface = Color(0xFFDAE2FD);
-const _onVariant = Color(0xFFBEC8D2);
-const _outline = Color(0xFF88929B);
-const _outlineVar = Color(0xFF3E4850);
+const _bg = Color(0xFF070E1C);
+const _glassCard = Color(0xFF101A2E);
+const _surfaceHigh = Color(0xFF1A2740);
+const _primary = Color(0xFF1FA8FF);
+const _primaryCont = Color(0xFF1FA8FF);
+const _onPrimary = Color(0xFF04162B);
+const _onSurface = Color(0xFFF3F7FD);
+const _onVariant = Color(0xFFA9B8CF);
+const _outline = Color(0xFF7C8DA8);
+const _outlineVar = Color(0xFF26375A);
 
 class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
   late final PlaylistPlayerProvider _provider;
@@ -102,7 +103,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
         if (didPop) return;
         // Full-screen (single recording) — kill playback on back.
         _provider.closePlayer();
-        if (context.mounted) context.pop();
+        if (context.mounted) context.popOrHome();
       },
       child: Scaffold(
         backgroundColor: _isFullScreenMode
@@ -224,7 +225,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
               ),
               onPressed: () {
                 _provider.closePlayer();
-                if (context.mounted) context.pop();
+                if (context.mounted) context.popOrHome();
               },
             ),
             Expanded(
@@ -459,7 +460,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
           leading: GestureDetector(
             onTap: () {
               _provider.closePlayer();
-              if (context.mounted) context.pop();
+              if (context.mounted) context.popOrHome();
             },
             child: Container(
               margin: const EdgeInsets.all(8),
@@ -981,7 +982,7 @@ class _PlaylistPlayerScreenState extends State<PlaylistPlayerScreen> {
             ),
             const SizedBox(height: 24),
             GestureDetector(
-              onTap: () => context.pop(),
+              onTap: () => context.popOrHome(),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 28,
@@ -1069,7 +1070,7 @@ class _NowPlayingMetaBar extends StatelessWidget {
             enabled: true,
             onTap: () {
               provider.closePlayer();
-              if (context.mounted) context.pop();
+              if (context.mounted) context.popOrHome();
             },
           ),
         ],
@@ -1236,7 +1237,7 @@ class _AudioNowPlaying extends StatelessWidget {
       icon: const Icon(Icons.close_rounded, color: _onVariant, size: 20),
       onPressed: () {
         provider.closePlayer();
-        if (context.mounted) context.pop();
+        if (context.mounted) context.popOrHome();
       },
     );
   }

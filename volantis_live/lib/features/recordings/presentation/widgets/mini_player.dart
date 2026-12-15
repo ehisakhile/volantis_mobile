@@ -12,16 +12,16 @@ class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _bg = Color(0xFF060E20);
-  static const _glassCard = Color(0xFF131B2E);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _bg = Color(0xFF070E1C);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onPrimary = Color(0xFF04162B);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +50,7 @@ class MiniPlayer extends StatelessWidget {
             decoration: BoxDecoration(
               color: _bg,
               border: const Border(
-                top: BorderSide(color: Color(0xFF1A2540), width: 1),
+                top: BorderSide(color: Color(0xFF1E2C47), width: 1),
               ),
               boxShadow: [
                 BoxShadow(
@@ -88,7 +88,7 @@ class MiniPlayer extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                recording.title,
+                                recording.displayTitle,
                                 style: const TextStyle(
                                   color: _onSurface,
                                   fontSize: 13,
@@ -139,14 +139,14 @@ class _ProgressLine extends StatelessWidget {
           builder: (_, constraints) {
             return Stack(
               children: [
-                Container(height: 2, color: const Color(0xFF222A3D)),
+                Container(height: 2, color: const Color(0xFF1A2740)),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   height: 2,
                   width: constraints.maxWidth * progress,
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFF89CEFF), Color(0xFF0EA5E9)],
+                      colors: [Color(0xFF1FA8FF), Color(0xFF1FA8FF)],
                     ),
                   ),
                 ),
@@ -188,10 +188,10 @@ class _MiniThumbnail extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: const Color(0xFF222A3D),
+        color: const Color(0xFF1A2740),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Icon(Icons.mic_rounded, color: Color(0xFF89CEFF), size: 22),
+      child: const Icon(Icons.mic_rounded, color: Color(0xFF1FA8FF), size: 22),
     );
   }
 }
@@ -230,7 +230,7 @@ class _PositionLabel extends StatelessWidget {
         return Text(
           _fmt(pos),
           style: const TextStyle(
-            color: Color(0xFFBEC8D2),
+            color: Color(0xFFA9B8CF),
             fontSize: 11,
             fontWeight: FontWeight.w500,
           ),
@@ -283,14 +283,14 @@ class _MiniControls extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF89CEFF), Color(0xFF0EA5E9)],
+                  colors: [Color(0xFF1FA8FF), Color(0xFF1FA8FF)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF89CEFF).withOpacity(0.25),
+                    color: const Color(0xFF1FA8FF).withOpacity(0.25),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -302,7 +302,7 @@ class _MiniControls extends StatelessWidget {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                          color: Color(0xFF00344D),
+                          color: Color(0xFF04162B),
                           strokeWidth: 2.5,
                         ),
                       )
@@ -310,7 +310,7 @@ class _MiniControls extends StatelessWidget {
                         playing
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        color: const Color(0xFF00344D),
+                        color: const Color(0xFF04162B),
                         size: 22,
                       ),
               ),
@@ -357,10 +357,10 @@ class _CtrlBtn extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: const Color(0xFF222A3D),
+          color: const Color(0xFF1A2740),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, color: const Color(0xFFBEC8D2), size: size),
+        child: Icon(icon, color: const Color(0xFFA9B8CF), size: size),
       ),
     );
   }

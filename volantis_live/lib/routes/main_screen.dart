@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/constants/app_colors.dart';
 import '../features/connect/presentation/screens/connect_screen.dart';
 import '../features/live/presentation/screens/live_tab_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
@@ -31,7 +32,7 @@ class _MainScreenState extends State<MainScreen>
   late AnimationController _indicatorCtrl;
 
   // ── Design tokens ────────────────────────────────────────────────────────
-  static const _surface = Color(0xFF0B1326);
+  static const _surface = Color(0xFF070E1C);
 
   static const _navItems = [
     _NavItem(
@@ -144,7 +145,7 @@ class _VolantisNavBar extends StatelessWidget {
   final List<_NavItem> items;
   final ValueChanged<int> onTap;
 
-  static const _bg = Color(0xFF060E20);
+  static const _bg = Color(0xFF070E1C);
 
   const _VolantisNavBar({
     required this.currentIndex,
@@ -159,15 +160,8 @@ class _VolantisNavBar extends StatelessWidget {
         color: _bg,
         // Top border line
         border: const Border(
-          top: BorderSide(color: Color(0xFF1A2540), width: 1),
+          top: BorderSide(color: Color(0xFF1E2C47), width: 1),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.4),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -198,9 +192,8 @@ class _NavTab extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _outline = Color(0xFF88929B);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _outline = Color(0xFF7C8DA8);
 
   const _NavTab({
     required this.item,
@@ -222,23 +215,12 @@ class _NavTab extends StatelessWidget {
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
               decoration: BoxDecoration(
-                gradient: isSelected
-                    ? const LinearGradient(
-                        colors: [
-                          Color(0x2689CEFF), // primary/15%
-                          Color(0x140EA5E9), // primaryCont/8%
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : null,
-                color: isSelected ? null : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-                border: isSelected
-                    ? Border.all(color: _primary.withOpacity(0.25), width: 1)
-                    : null,
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.16)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
@@ -260,26 +242,10 @@ class _NavTab extends StatelessWidget {
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
                 color: isSelected ? _primary : _outline,
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                letterSpacing: isSelected ? 0.2 : 0.0,
               ),
               child: Text(item.label),
-            ),
-
-            // Active dot indicator
-            const SizedBox(height: 4),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeInOut,
-              width: isSelected ? 16 : 0,
-              height: 2.5,
-              decoration: BoxDecoration(
-                gradient: isSelected
-                    ? const LinearGradient(colors: [_primary, _primaryCont])
-                    : null,
-                borderRadius: BorderRadius.circular(2),
-              ),
             ),
           ],
         ),

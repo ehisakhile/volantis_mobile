@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/navigation/safe_back.dart';
 import 'package:provider/provider.dart';
 import 'package:dio/dio.dart';
 import 'package:volantis_live/features/streams/presentation/providers/streams_provider.dart';
-import 'package:volantis_live/features/streams/presentation/widgets/full_screen_player_sheet.dart';
+import '../../../streams/presentation/open_live_player.dart';
+import '../../../streams/presentation/widgets/live_stream_mini_player.dart';
 import '../../../../core/constants/api_constants.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_strings.dart';
+import '../../../../core/widgets/live_ui.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../services/api_service.dart';
 import '../../../../services/subscriptions_service.dart';
@@ -18,7 +19,6 @@ import '../../data/models/company_model.dart';
 import '../../data/models/playlist_model.dart';
 import '../../data/models/subscription_model.dart';
 import '../providers/home_provider.dart';
-import '../providers/playlist_provider.dart';
 
 /// Company details screen — VolantisLive dark glass design
 /// Handles deep links from creator share links (e.g., volantislive.com/creator_slug)
@@ -26,10 +26,14 @@ class CompanyDetailsScreen extends StatefulWidget {
   final String companySlug;
   final bool isFromDeepLink;
 
+  /// A recording to open on arrival, from a shared recording link
+  final int? recordingId;
+
   const CompanyDetailsScreen({
     super.key,
     required this.companySlug,
     this.isFromDeepLink = false,
+    this.recordingId,
   });
 
   @override
@@ -57,16 +61,16 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
   bool _isLoadingPlaylists = true;
 
   // ── Design tokens ─────────────────────────────────────────────────────────
-  static const _bg = Color(0xFF0B1326);
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
-  static const _outlineVar = Color(0xFF3E4850);
+  static const _bg = Color(0xFF070E1C);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _primaryCont = Color(0xFF1FA8FF);
+  static const _onPrimary = Color(0xFF04162B);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
+  static const _outlineVar = Color(0xFF26375A);
 
   @override
   void initState() {
@@ -205,7 +209,7 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
       return const Scaffold(backgroundColor: _bg, body: LoadingShimmer());
     }
 
-    if (_error != null) {
+    if (_error != null || _company == null) {
       return Scaffold(
         backgroundColor: _bg,
         body: SafeArea(child: _buildErrorState()),
@@ -216,20 +220,6 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
       backgroundColor: _bg,
       body: Stack(
         children: [
-          // ── Ambient glow ─────────────────────────────────────────
-          Positioned(
-            top: -60,
-            right: -60,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _primary.withOpacity(0.05),
-              ),
-            ),
-          ),
-
           CustomScrollView(
             slivers: [
               // ── Collapsing hero header ─────────────────────────
@@ -238,7 +228,7 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
                 pinned: true,
                 backgroundColor: _bg,
                 leading: GestureDetector(
-                  onTap: () => context.pop(),
+                  onTap: () => context.popOrHome(),
                   child: Container(
                     margin: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -261,16 +251,11 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
               // ── Company info ─────────────────────────────────
               SliverToBoxAdapter(child: _buildCompanyInfo()),
 
-              // ── Stats ─────────────────────────────────────────
-              if (!_isLoadingStats && _companyStats != null)
-                SliverToBoxAdapter(child: _buildStatsSection()),
-
               // ── Live Now header ──────────────────────────────
               SliverToBoxAdapter(
-                child: _buildSectionHeader(
-                  _activeStreams.isNotEmpty ? 'Live Now' : 'No Live Streams',
-                  count: _activeStreams.length,
-                ),
+                child: _activeStreams.isEmpty
+                    ? const SizedBox.shrink()
+                    : _buildSectionHeader('Live now'),
               ),
 
               // ── Live streams content ──────────────────────────
@@ -278,14 +263,17 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
 
               // ── Recordings section ────────────────────────────
               SliverToBoxAdapter(
-                child: RecordingsSection(companySlug: widget.companySlug),
+                child: RecordingsSection(
+                  companySlug: widget.companySlug,
+                  openRecordingId: widget.recordingId,
+                ),
               ),
 
               // ── Previous streams ──────────────────────────────
               if (_inactiveStreams.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: _buildSectionHeader(
-                    'Previous Streams',
+                    'Previous streams',
                     count: _inactiveStreams.length,
                   ),
                 ),
@@ -314,6 +302,12 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
               },
             ),
           ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: MediaQuery.paddingOf(context).bottom + 8,
+            child: const LiveStreamMiniPlayer(),
+          ),
         ],
       ),
     );
@@ -322,110 +316,38 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
   // ── Header (hero banner) ──────────────────────────────────────────────────
 
   Widget _buildHeader() {
+    final live = _activeStreams.isNotEmpty;
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Background gradient
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF0D2137), Color(0xFF0B1326)],
-            ),
-          ),
+        BroadcastArcs(
+          active: live,
+          innerRadius: 62,
+          gap: 22,
+          origin: const Alignment(0, 0.45),
         ),
-
-        // Decorative circles
-        Positioned(
-          top: -30,
-          right: -30,
-          child: Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _primary.withOpacity(0.07),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -20,
-          left: -20,
-          child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFD2BBFF).withOpacity(0.05),
-            ),
-          ),
-        ),
-
-        // Bottom gradient fade into bg
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          child: Container(
-            height: 60,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, _bg],
-              ),
-            ),
-          ),
-        ),
-
-        // Logo
-        Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(height: 36),
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _surfaceHigh,
-                  border: Border.all(
-                    color: _primary.withOpacity(0.3),
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primary.withOpacity(0.2),
-                      blurRadius: 24,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: _company!.hasLogo
-                      ? Image.network(
-                          _company!.logoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.business_rounded,
-                            size: 36,
-                            color: _primary,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.business_rounded,
-                          size: 36,
-                          color: _primary,
-                        ),
-                ),
-              ),
-            ],
+        Align(
+          alignment: const Alignment(0, 0.6),
+          child: CreatorAvatar(
+            name: _company!.name,
+            logoUrl: _company!.logoUrl,
+            size: 88,
+            live: live,
           ),
         ),
       ],
     );
+  }
+
+  /// "12 followers, 30 streams", leaving out anything still at zero
+  String get _statsLine {
+    final stats = _companyStats;
+    if (stats == null) return '';
+    String count(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
+    return [
+      if (stats.subscriberCount > 0) count(stats.subscriberCount, 'follower'),
+      if (stats.totalStreams > 0) count(stats.totalStreams, 'stream'),
+    ].join(', ');
   }
 
   // ── Company info ──────────────────────────────────────────────────────────
@@ -436,9 +358,6 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Deep link welcome banner for new users
-          if (widget.isFromDeepLink) _buildWelcomeBanner(),
-
           // Name row
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -457,18 +376,18 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
               ),
               const SizedBox(width: 12),
               Consumer<HomeProvider>(
-                builder: (context, homeProvider, _) {
-                  final isFollowed = homeProvider.isCompanyFollowed(
-                    _company!.id,
-                  );
-                  return _FollowButton(
-                    isFollowed: isFollowed,
-                    onTap: () => homeProvider.toggleFollow(_company!.id),
-                  );
-                },
+                builder: (context, home, _) => FollowButton(
+                  following: home.isCompanySubscribed(_company!.slug),
+                  onTap: () => toggleFollow(context, _company!.slug),
+                ),
               ),
             ],
           ),
+          if (_statsLine.isNotEmpty)
+            Text(
+              _statsLine,
+              style: const TextStyle(color: _onVariant, fontSize: 14),
+            ),
 
           // Description
           if (_company!.description != null &&
@@ -478,69 +397,13 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
               _company!.description!,
               style: const TextStyle(
                 color: _onVariant,
-                fontSize: 13,
-                height: 1.55,
+                fontSize: 15,
+                height: 1.5,
               ),
             ),
           ],
 
           const SizedBox(height: 4),
-        ],
-      ),
-    );
-  }
-
-  // ── Welcome banner for deep link users ──────────────────────────────────
-
-  Widget _buildWelcomeBanner() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_primary.withOpacity(0.15), _primaryCont.withOpacity(0.08)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _primary.withOpacity(0.25), width: 1),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: _primary.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.notifications_active_rounded,
-              color: _primary,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Follow to get notified when they go live',
-                  style: TextStyle(
-                    color: _onSurface,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'You\'ll never miss a stream from ${_company?.name ?? "this creator"}',
-                  style: const TextStyle(color: _onVariant, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -557,9 +420,8 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
             title,
             style: const TextStyle(
               color: _onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
             ),
           ),
           if (count > 0) ...[
@@ -585,143 +447,6 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
     );
   }
 
-  // ── Stats section ─────────────────────────────────────────────────────────
-
-  Widget _buildStatsSection() {
-    if (_companyStats == null) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: _glassCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Statistics',
-              style: TextStyle(
-                color: _onSurface,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildStatItem(
-                  icon: Icons.play_circle_outline_rounded,
-                  value: '${_companyStats!.totalStreams}',
-                  label: 'Streams',
-                ),
-                _buildDivider(),
-                _buildStatItem(
-                  icon: Icons.people_alt_rounded,
-                  value: '${_companyStats!.subscriberCount}',
-                  label: 'Followers',
-                ),
-                // _buildDivider(),
-                // _buildStatItem(
-                //   icon: Icons.schedule_rounded,
-                //   value: _companyStats!.formattedStreamedTime,
-                //   label: 'Total Time',
-                // ),
-              ],
-            ),
-            if (_companyStats!.isLive) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Colors.red.withOpacity(0.2),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    _PulseDot(color: Colors.red),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Currently Live',
-                        style: TextStyle(
-                          color: Colors.redAccent,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${_companyStats!.currentViewers} watching',
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Container(width: 1, height: 36, color: _outlineVar);
-  }
-
-  Widget _buildStatItem({
-    required IconData icon,
-    required String value,
-    required String label,
-  }) {
-    return Column(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: _primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: _primary, size: 18),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(
-            color: _onSurface,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            color: _outline,
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
   // ── Active streams ────────────────────────────────────────────────────────
 
   Widget _buildContent() {
@@ -742,45 +467,14 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
       );
     }
 
-    if (_inactiveStreams.isNotEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // No streams at all
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Container(
-        padding: const EdgeInsets.all(32),
-        decoration: BoxDecoration(
-          color: _glassCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.04)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: _surfaceHigh,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.wifi_off_rounded,
-                size: 26,
-                color: _outline,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'No streams available',
-              style: TextStyle(
-                color: _onVariant,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Consumer<HomeProvider>(
+        builder: (context, home, _) => Text(
+          home.isCompanySubscribed(_company!.slug)
+              ? 'Not live right now. They show first on your Live tab when they start.'
+              : 'Not live right now. Follow to see them first when they start.',
+          style: const TextStyle(color: _onVariant, fontSize: 15, height: 1.5),
         ),
       ),
     );
@@ -833,36 +527,7 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
                             ),
                     ),
                     if (stream.isActive)
-                      Positioned(
-                        bottom: 6,
-                        left: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade700,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _PulseDot(color: Colors.white, size: 5),
-                              SizedBox(width: 3),
-                              Text(
-                                'LIVE',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      Positioned(bottom: 6, left: 6, child: const LivePill()),
                   ],
                 ),
               ),
@@ -926,39 +591,40 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
                 ),
               ),
 
-              // Play button
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    gradient: stream.isActive
-                        ? const LinearGradient(
-                            colors: [_primary, _primaryCont],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    color: stream.isActive ? null : _surfaceHigh,
-                    shape: BoxShape.circle,
-                    boxShadow: stream.isActive
-                        ? [
-                            BoxShadow(
-                              color: _primary.withOpacity(0.3),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: stream.isActive ? _onPrimary : _onVariant,
-                    size: 19,
+              // Past streams can't be played, so only live ones get a button
+              if (stream.isActive)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      gradient: stream.isActive
+                          ? const LinearGradient(
+                              colors: [_primary, _primaryCont],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )
+                          : null,
+                      color: stream.isActive ? null : _surfaceHigh,
+                      shape: BoxShape.circle,
+                      boxShadow: stream.isActive
+                          ? [
+                              BoxShadow(
+                                color: _primary.withOpacity(0.3),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Icon(
+                      Icons.play_arrow_rounded,
+                      color: stream.isActive ? _onPrimary : _onVariant,
+                      size: 19,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1100,7 +766,7 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
             ),
             const SizedBox(height: 24),
             GestureDetector(
-              onTap: () => context.pop(),
+              onTap: () => context.popOrHome(),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 28,
@@ -1137,32 +803,13 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
       companyName: _company!.name,
       companyLogoUrl: _company!.logoUrl,
       isLive: stream.isActive,
+      isVideo: stream.streamType == 'video',
       viewerCount: stream.viewerCount,
       totalViews: stream.totalViews,
       thumbnailUrl: stream.thumbnailUrl,
       startedAt: stream.createdAt,
     );
-    _navigateToPlayer(liveStream);
-  }
-
-  /// Navigate to stream player screen - handles single stream logic
-  Future<void> _navigateToPlayer(stream) async {
-    final provider = context.read<StreamsProvider>();
-    final isSameStream = provider.prepareStream(stream);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ChangeNotifierProvider.value(
-        value: provider,
-        child: const FullScreenPlayerSheet(),
-      ),
-    );
-
-    if (!isSameStream) {
-      await provider.openStream(stream);
-    }
+    openLivePlayer(context, liveStream);
   }
 
   Widget _buildPlaylistsSection() {
@@ -1384,124 +1031,6 @@ class _CompanyDetailsScreenState extends State<CompanyDetailsScreen> {
     if (diff.inHours >= 1) return '${diff.inHours}h ago';
     if (diff.inMinutes >= 1) return '${diff.inMinutes}m ago';
     return 'just now';
-  }
-}
-
-// ── Follow button ─────────────────────────────────────────────────────────────
-
-class _FollowButton extends StatelessWidget {
-  final bool isFollowed;
-  final VoidCallback onTap;
-
-  const _FollowButton({required this.isFollowed, required this.onTap});
-
-  static const _primary = Color(0xFF89CEFF);
-  static const _primaryCont = Color(0xFF0EA5E9);
-  static const _onPrimary = Color(0xFF00344D);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _outlineVar = Color(0xFF3E4850);
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-        decoration: BoxDecoration(
-          gradient: isFollowed
-              ? const LinearGradient(
-                  colors: [_primary, _primaryCont],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isFollowed ? null : _surfaceHigh,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: isFollowed ? Colors.transparent : _outlineVar,
-            width: 1,
-          ),
-          boxShadow: isFollowed
-              ? [
-                  BoxShadow(
-                    color: _primary.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isFollowed ? Icons.check_rounded : Icons.add_rounded,
-              color: isFollowed ? _onPrimary : const Color(0xFFBEC8D2),
-              size: 14,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              isFollowed ? AppStrings.following : AppStrings.follow,
-              style: TextStyle(
-                color: isFollowed ? _onPrimary : const Color(0xFFBEC8D2),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Pulse dot ─────────────────────────────────────────────────────────────────
-
-class _PulseDot extends StatefulWidget {
-  final Color color;
-  final double size;
-
-  const _PulseDot({this.color = Colors.white, this.size = 6});
-
-  @override
-  State<_PulseDot> createState() => _PulseDotState();
-}
-
-class _PulseDotState extends State<_PulseDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-    _anim = Tween<double>(
-      begin: 0.3,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _anim,
-      child: Container(
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
-      ),
-    );
   }
 }
 

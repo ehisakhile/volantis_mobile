@@ -13,14 +13,12 @@ class AuthRepository {
       print(
         'API: Attempting login to ${ApiConstants.baseUrl}${ApiConstants.login}',
       );
-      print('API: Login payload - email: $email');
 
       final response = await _apiService.post(
         ApiConstants.login,
         data: FormData.fromMap({'email': email, 'password': password}),
       );
 
-      print('API: Login response: ${response.data}');
 
       final loginResponse = LoginResponse.fromJson(response.data);
 
@@ -53,7 +51,6 @@ class AuthRepository {
       print(
         'API: Attempting signup to ${ApiConstants.baseUrl}${ApiConstants.signup}',
       );
-      print('API: Signup payload - email: $email, username: $username');
 
       final response = await _apiService.post(
         ApiConstants.signup,
@@ -64,7 +61,6 @@ class AuthRepository {
         }),
       );
 
-      print('API: Signup response: ${response.data}');
 
       final signupResponse = SignupResponse.fromJson(response.data);
 
@@ -86,14 +82,12 @@ class AuthRepository {
         'API: Attempting verify to ${ApiConstants.baseUrl}${ApiConstants.verifyEmail}',
       );
 
-      print('API: Verify payload - userId: $userId, otp: $otp');
 
       final response = await _apiService.post(
         ApiConstants.verifyEmail,
         data: FormData.fromMap({'user_id': userId, 'otp': otp}),
       );
 
-      print('API: Verify response: ${response.data}');
     } on DioException catch (e) {
       print('API: Verify error - ${e.message}');
       print('API: Verify error response - ${e.response?.data}');
@@ -107,7 +101,6 @@ class AuthRepository {
       print(
         'API: Requesting password reset to ${ApiConstants.baseUrl}${ApiConstants.passwordReset}',
       );
-      print('API: Password reset payload - email: $email');
 
       final response = await _apiService.post(
         ApiConstants.passwordReset,
@@ -115,7 +108,6 @@ class AuthRepository {
         options: Options(contentType: Headers.jsonContentType),
       );
 
-      print('API: Password reset response: ${response.data}');
 
       return response.data['message'] ??
           'Password reset code sent to your email';
@@ -137,7 +129,6 @@ class AuthRepository {
       print(
         'API: Verifying password reset to ${ApiConstants.baseUrl}${ApiConstants.passwordResetVerify}',
       );
-      print('API: Password reset verify payload - email: $email, otp: $otp');
 
       final response = await _apiService.post(
         ApiConstants.passwordResetVerify,
@@ -145,7 +136,6 @@ class AuthRepository {
         options: Options(contentType: Headers.jsonContentType),
       );
 
-      print('API: Password reset verify response: ${response.data}');
 
       final loginResponse = LoginResponse.fromJson(response.data);
 
@@ -200,7 +190,6 @@ class AuthRepository {
       print(
         'API: Updating profile to ${ApiConstants.baseUrl}${ApiConstants.updateProfile}',
       );
-      print('API: Profile update payload - username: $username');
 
       final response = await _apiService.put(
         ApiConstants.updateProfile,
@@ -208,7 +197,6 @@ class AuthRepository {
         options: Options(contentType: Headers.jsonContentType),
       );
 
-      print('API: Profile update response: ${response.data}');
 
       return response.data;
     } on DioException catch (e) {
@@ -227,7 +215,6 @@ class AuthRepository {
 
       final response = await _apiService.delete(ApiConstants.deleteAccount);
 
-      print('API: Account deletion response: ${response.data}');
 
       return response.data;
     } on DioException catch (e) {

@@ -22,12 +22,12 @@ class RecordingCard extends StatelessWidget {
   });
 
   // Design tokens (mirroring the VolantisLive home screen)
-  static const _glassCard = Color(0xFF171F33);
-  static const _surfaceHigh = Color(0xFF222A3D);
-  static const _primary = Color(0xFF89CEFF);
-  static const _onSurface = Color(0xFFDAE2FD);
-  static const _onVariant = Color(0xFFBEC8D2);
-  static const _outline = Color(0xFF88929B);
+  static const _glassCard = Color(0xFF101A2E);
+  static const _surfaceHigh = Color(0xFF1A2740);
+  static const _primary = Color(0xFF1FA8FF);
+  static const _onSurface = Color(0xFFF3F7FD);
+  static const _onVariant = Color(0xFFA9B8CF);
+  static const _outline = Color(0xFF7C8DA8);
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +112,7 @@ class RecordingCard extends StatelessWidget {
                       ),
                       child: const Icon(
                         Icons.play_arrow_rounded,
-                        color: Color(0xFF00344D),
+                        color: Color(0xFF04162B),
                         size: 22,
                       ),
                     ),
